@@ -6279,28 +6279,38 @@ ${x.h}</section>`).join("")}
   const proyectosInforme = () => filtrados().filter((p) => CUENTAN(p))
     .sort((a, b) => (faltaInforme(b) - faltaInforme(a)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
 
+  // % planeado y % ejecutado editables desde el informe: se guardan en el proyecto (se ven en toda la app) y actualizan la fecha de estado.
+  const edAvance = (p, campo, puede) => ed({ puede, tabla: "Proyectos", idCol: "ID_Proyecto", id: p.ID_Proyecto, campo, valor: p[campo] ?? "", tipo: "number", min: 0, max: 100, requerido: true,
+    etiqueta: campo === "Avance_Real" ? "% Ejecutado" : "% Planeado", extra: () => ({ Fecha_Estado: R.hoyISO() }) });
   function formInformeEjecutivo(p) {
     const exige = exigeDesv(p), d = desvDe(p);
     const causas = S.cat.Causa_Desviacion || CATALOGOS_BASE.Causa_Desviacion;
     modal(`Informe ejecutivo · ${p.Nombre}`, [
       { html: `<div class="ie-cifras"><div><span>% Planeado</span><b>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</b></div><div><span>% Ejecutado</span><b>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}</b></div><div><span>Desviación</span><b class="${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</b></div><div><span>Semáforo</span><b>${p.Semaforo ? chipSemaforo(p.Semaforo) : "—"}</b></div></div>
-        <p class="sub">${exige ? "El proyecto está desviado: la razón, el plan de acción y el responsable son obligatorios." : "El proyecto va en línea con el plan: puedes dejar estos campos vacíos y en el informe saldrá «Sin desviación»."} Los porcentajes vienen del último seguimiento o del cronograma.</p>` },
+        <p class="sub">${exige ? "El proyecto está desviado: la razón, el plan de acción y el responsable son obligatorios." : "El proyecto va en línea con el plan: puedes dejar estos campos vacíos y en el informe saldrá «Sin desviación»."} Los porcentajes vienen del último seguimiento o del cronograma; si los cambias aquí, se actualizan en todo el portafolio.</p>` },
+      { k: "Avance_Planeado", label: "% Planeado", tipo: "number", min: 0, max: 100, ayuda: "Lo que debería llevar el proyecto a la fecha de estado." },
+      { k: "Avance_Real", label: "% Ejecutado", tipo: "number", min: 0, max: 100, ayuda: "Avance real del proyecto. Se actualiza en toda la app." },
       { k: "Fecha_Estado", label: "Fecha de estado", tipo: "date", def: R.hoyISO(), ayuda: "Fecha a la que corresponde esta información en el informe." },
       { k: "Causa_Desviacion", label: "Razón de desviación (causa)", tipo: "select", opciones: causas, cat: "Causa_Desviacion", textoVacio: exige ? "Seleccione…" : "Sin desviación" },
       { k: "Detalle_Desviacion", label: "Detalle de la desviación", tipo: "textarea", placeholder: "Qué pasó y cómo afecta las fechas. Ej.: el proveedor no ha entregado el ambiente de pruebas" },
       { k: "Plan_Accion", label: "Plan de acción", tipo: "textarea", placeholder: "Qué se va a hacer para recuperar el plan. Ej.: escalar con el gerente del proveedor y re-secuenciar las pruebas" },
       { k: "Responsable_Plan", label: "Responsable del plan de acción", recurso: true, placeholder: "Busca en Recursos" },
-    ], { Fecha_Estado: String(p.Fecha_Estado || "").slice(0, 10) || R.hoyISO(), Causa_Desviacion: p.Causa_Desviacion || "", Detalle_Desviacion: p.Detalle_Desviacion || "", Plan_Accion: p.Plan_Accion || "", Responsable_Plan: p.Responsable_Plan || "" },
+    ], { Avance_Planeado: numA(p.Avance_Planeado) ?? "", Avance_Real: numA(p.Avance_Real) ?? "", Fecha_Estado: String(p.Fecha_Estado || "").slice(0, 10) || R.hoyISO(), Causa_Desviacion: p.Causa_Desviacion || "", Detalle_Desviacion: p.Detalle_Desviacion || "", Plan_Accion: p.Plan_Accion || "", Responsable_Plan: p.Responsable_Plan || "" },
     async (fd) => {
       const r = fd.Responsable_Plan ? recursoPor({ nombre: fd.Responsable_Plan }) : null;
       await guardar(async () => {
-        await S.api.actualizarPorId("Proyectos", "ID_Proyecto", p.ID_Proyecto, { Fecha_Estado: fd.Fecha_Estado || R.hoyISO(), Causa_Desviacion: fd.Causa_Desviacion || "",
+        const av = {};
+        ["Avance_Planeado", "Avance_Real"].forEach((k) => { if (fd[k] !== "" && fd[k] !== undefined && String(fd[k]) !== String(p[k] ?? "")) av[k] = Number(fd[k]); });
+        await S.api.actualizarPorId("Proyectos", "ID_Proyecto", p.ID_Proyecto, { ...av, Fecha_Estado: fd.Fecha_Estado || R.hoyISO(), Causa_Desviacion: fd.Causa_Desviacion || "",
           Detalle_Desviacion: fd.Detalle_Desviacion || "", Plan_Accion: fd.Plan_Accion || "", Responsable_Plan: r ? r.Nombre : (fd.Responsable_Plan || ""), ID_Recurso_Plan: r ? r.ID_Recurso : "" });
       }, "Informe ejecutivo actualizado");
     },
     (fd) => {
       if (fd.Fecha_Estado && !/^\d{4}-\d{2}-\d{2}$/.test(fd.Fecha_Estado)) return "Fecha de estado no válida.";
-      if (!exige) return "";
+      for (const [k, t] of [["Avance_Planeado", "% Planeado"], ["Avance_Real", "% Ejecutado"]]) { if (fd[k] !== "" && (Number.isNaN(Number(fd[k])) || Number(fd[k]) < 0 || Number(fd[k]) > 100)) return `${t} debe estar entre 0 y 100.`; }
+      // Con los porcentajes que quedan en el formulario: ¿el proyecto queda desviado?
+      const exige2 = exigeDesv({ ...p, Avance_Planeado: fd.Avance_Planeado === "" ? p.Avance_Planeado : fd.Avance_Planeado, Avance_Real: fd.Avance_Real === "" ? p.Avance_Real : fd.Avance_Real });
+      if (!exige2) return "";
       const falta = [!fd.Causa_Desviacion && "la razón de desviación", !String(fd.Plan_Accion || "").trim() && "el plan de acción", !String(fd.Responsable_Plan || "").trim() && "el responsable"].filter(Boolean);
       return falta.length ? `El proyecto está desviado: falta ${falta.length > 1 ? `${falta.slice(0, -1).join(", ")} y ${falta[falta.length - 1]}` : falta[0]}.` : "";
     }, { textoBoton: "Guardar" });
@@ -6312,8 +6322,8 @@ ${x.h}</section>`).join("")}
         <div class="acciones">${p.Fecha_Estado ? `<span class="sub">Estado al ${fecha(p.Fecha_Estado)}</span>` : `<span class="sub">Sin fecha de estado</span>`}${puede ? `<button class="btn chico" data-ie-editar="${esc(p.ID_Proyecto)}">${tieneInforme(p) || p.Fecha_Estado ? "Actualizar" : "Diligenciar"}</button>` : ""}</div></div>
       ${falta ? `<p class="texto-rojo ie-aviso">El proyecto va ${desvDe(p) !== null && desvDe(p) < -UMBRAL_DESV ? `${-desvDe(p)} pp por debajo del plan` : `en ${p.Semaforo}`}: falta explicar la desviación y el plan de acción.</p>` : ""}
       <div class="ie-grid">
-        <div><span class="dato-k">% Planeado</span><b>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</b></div>
-        <div><span class="dato-k">% Ejecutado</span><b>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}</b></div>
+        <div><span class="dato-k">% Planeado</span><b class="ie-ed"${edAvance(p, "Avance_Planeado", puede)}>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</b></div>
+        <div><span class="dato-k">% Ejecutado</span><b class="ie-ed"${edAvance(p, "Avance_Real", puede)}>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}</b></div>
         <div><span class="dato-k">Desviación</span><b class="${desvDe(p) !== null && desvDe(p) < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</b></div>
         <div class="ie-ancho"><span class="dato-k">Razón de desviación</span><div>${esc(razonTxt(p)) || `<span class="sub">Sin registrar</span>`}</div></div>
         <div class="ie-ancho"><span class="dato-k">Plan de acción</span><div>${esc(p.Plan_Accion || "") || `<span class="sub">${exigeDesv(p) ? "Sin registrar" : "—"}</span>`}</div></div>
@@ -6333,8 +6343,8 @@ ${x.h}</section>`).join("")}
       const d = desvDe(p), falta = faltaInforme(p);
       return `<tr class="${falta ? "ie-fila-falta" : ""}" data-ir-proyecto="${esc(p.ID_Proyecto)}">
         <td><b>${esc(p.Nombre)}</b><div class="sub">${esc(nombreUsuario(p.PM))}${p.Semaforo ? ` · ${esc(p.Semaforo)}` : ""}</div></td>
-        <td class="num">${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</td>
-        <td class="num">${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}<div class="sub ${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</div></td>
+        <td class="num"${edAvance(p, "Avance_Planeado", puede)}>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</td>
+        <td class="num"${edAvance(p, "Avance_Real", puede)}>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}<div class="sub ${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</div></td>
         <td${E("Causa_Desviacion", { tipo: "select", opciones: causas, cat: "Causa_Desviacion", vacio: "Sin desviación", etiqueta: "Razón de desviación" })}>${p.Causa_Desviacion ? `<b>${esc(p.Causa_Desviacion)}</b>` : falta ? `<span class="texto-rojo">Falta</span>` : `<span class="sub">Sin desviación</span>`}</td>
         <td${E("Detalle_Desviacion", { tipo: "textarea", etiqueta: "Detalle de la desviación" })}>${esc(p.Detalle_Desviacion || "") || `<span class="sub">—</span>`}</td>
         <td${E("Plan_Accion", { tipo: "textarea", etiqueta: "Plan de acción" })}>${esc(p.Plan_Accion || "") || (falta ? `<span class="texto-rojo">Falta</span>` : `<span class="sub">—</span>`)}</td>
@@ -6348,7 +6358,7 @@ ${x.h}</section>`).join("")}
         <div class="kpi ${nFalta ? "alerta" : ""}"><span class="kpi-t">Desviaciones sin explicar</span><span class="kpi-v">${nFalta}</span><span class="kpi-d">sin razón, plan o responsable</span></div>
         <div class="kpi"><span class="kpi-t">Causa más frecuente</span><span class="kpi-v ie-kpi-txt">${Object.keys(porCausa).length ? esc(Object.entries(porCausa).sort((a, b) => b[1] - a[1])[0][0]) : "—"}</span><span class="kpi-d">${Object.keys(porCausa).length ? Object.entries(porCausa).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : "sin desviaciones registradas"}</span></div>
       </div>
-      <div class="card"><div class="titulo-fila"><h2>Informe ejecutivo de proyectos</h2><span class="sub">Haz clic en una celda para editarla: la fecha de estado se actualiza sola.</span></div>
+      <div class="card"><div class="titulo-fila"><h2>Informe ejecutivo de proyectos</h2><span class="sub">Haz clic en una celda para editarla (también % planeado y % ejecutado): la fecha de estado se actualiza sola y el avance cambia en toda la app.</span></div>
         ${ps.length ? `<div class="tabla-scroll"><table class="ie-tabla"><thead><tr><th>Proyecto</th><th>% Planeado</th><th>% Ejecutado</th><th>Razón de desviación</th><th>Detalle</th><th>Plan de acción</th><th>Responsable</th><th>Fecha de estado</th></tr></thead>
           <tbody>${ps.map(fila).join("")}</tbody></table></div>` : vacio("No hay proyectos activos o en pausa con estos filtros.")}</div>`;
     enlazarFiltros();
