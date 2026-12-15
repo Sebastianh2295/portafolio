@@ -5868,7 +5868,7 @@ ${x.h}</section>`).join("")}
         const fases = {}; m.act.forEach((p) => { const f = p.Fase || "Sin fase"; fases[f] = (fases[f] || 0) + 1; });
         const fasesTxt = Object.entries(fases).sort((a, b) => ordenFase({ Fase: a[0] }) - ordenFase({ Fase: b[0] })).map(([f, n]) => `${f} ${n}`).join(" · ");
         tile(s, 0.5, 1.55, 2.95, 1.45, "Proyectos activos", m.act.length, corta(fasesTxt || "—", 60));
-        tile(s, 3.6, 1.55, 2.95, 1.45, "Proyectos en pausa", m.pausa, m.pausa ? corta(lista.filter((p) => p.Estado === "En pausa").map((p) => p.Nombre).join(" · "), 60) : "Ninguno en pausa", m.pausa ? PPT.Amarillo : PPT.Verde);
+        tile(s, 3.6, 1.55, 2.95, 1.45, "Proyectos en pausa", m.pausa, "", m.pausa ? PPT.Amarillo : PPT.Verde);
         tile(s, 6.7, 1.55, 6.13, 1.45, "Avance real vs. planeado (activos)", `${m.real}% / ${m.plan}%`, desv < -5 ? `${-desv} pp por debajo del plan` : desv > 5 ? `${desv} pp por encima del plan` : "En línea con el plan", desv < -15 ? PPT.Rojo : desv < -5 ? PPT.Amarillo : PPT.Verde);
         if (!m.act.length) return vacioTxt(s, "No hay proyectos activos en este alcance.", 3.8);
         s.addText("Salud de los proyectos activos (semáforo)", { x: 0.5, y: 3.2, w: 4.2, h: 0.35, fontFace: F, fontSize: 13, bold: true, color: PPT.azul, margin: 0 });
@@ -5879,7 +5879,6 @@ ${x.h}</section>`).join("")}
         s.addChart(pptx.ChartType.bar, [{ name: "Planeado", labels: top.map((p) => corta(p.Nombre, 28)), values: top.map((p) => Number(p.Avance_Planeado) || 0) }, { name: "Real", labels: top.map((p) => corta(p.Nombre, 28)), values: top.map((p) => Number(p.Avance_Real) || 0) }],
           { x: 5.0, y: 3.55, w: 7.83, h: 3.45, barDir: "bar", barGrouping: "clustered", chartColors: [PPT.claro, PPT.azul], valAxisMaxVal: 100, valAxisMinVal: 0, valAxisLabelFontSize: 9, catAxisLabelFontSize: 9, catAxisLabelFontFace: F, catAxisOrientation: "maxMin",
             showLegend: true, legendPos: "t", legendFontSize: 10, showValue: true, dataLabelFontSize: 8, dataLabelPosition: "outEnd", valGridLine: { color: "E5E5E5", size: 0.5 } });
-        if (m.pres) s.addText(`Presupuesto de proyectos activos: ${cop(m.pres)} · ejecutado ${cop(m.ejec)} (${Math.round((m.ejec / m.pres) * 100)}%)`, { x: 0.5, y: 6.85, w: 4.5, h: 0.25, fontFace: F, fontSize: 8, color: PPT.sec, margin: 0 });
         return s;
       };
       resumen(ps, M, "Resumen ejecutivo", libre ? "Todos los proyectos activos o en pausa del portafolio" : nomPM && !pids.size ? `Proyectos de ${nomPM} activos o en pausa` : `Alcance: ${corta(alcanceTxt, 110)}`);
