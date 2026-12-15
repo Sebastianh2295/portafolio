@@ -5902,6 +5902,24 @@ ${x.h}</section>`).join("")}
         tile(s, 3.6, 1.55, 2.95, 1.45, "Proyectos en pausa", m.pausa, "", m.pausa ? PPT.Amarillo : PPT.Verde);
         tile(s, 6.7, 1.55, 6.13, 1.45, "Avance real vs. planeado (activos)", `${m.real}% / ${m.plan}%`, desv < -5 ? `${-desv} pp por debajo del plan` : desv > 5 ? `${desv} pp por encima del plan` : "En línea con el plan", desv < -15 ? PPT.Rojo : desv < -5 ? PPT.Amarillo : PPT.Verde);
         if (!m.act.length) return vacioTxt(s, "No hay proyectos activos en este alcance.", 3.8);
+        // Varios PM: el tablero se segmenta por PM (semáforo y avance de cada uno).
+        const porPM = [...new Set(lista.map((p) => lc(p.PM || "")))].map((c) => ({ n: c ? nombreUsuario(lista.find((p) => lc(p.PM || "") === c).PM) : "Sin PM", l: lista.filter((p) => lc(p.PM || "") === c) }))
+          .map((g) => ({ ...g, mm: metricas(g.l) })).filter((g) => g.l.length).sort((a, b) => a.n.localeCompare(b.n, "es"));
+        if (porPM.length > 1) {
+          const nom = porPM.map((g) => corta(g.n, 24));
+          s.addText("Proyectos por PM y semáforo", { x: 0.5, y: 3.2, w: 6.0, h: 0.35, fontFace: F, fontSize: 13, bold: true, color: PPT.azul, margin: 0 });
+          s.addChart(pptx.ChartType.bar, [
+            { name: "Verde", labels: nom, values: porPM.map((g) => g.mm.sem[0]) }, { name: "Amarillo", labels: nom, values: porPM.map((g) => g.mm.sem[1]) },
+            { name: "Rojo", labels: nom, values: porPM.map((g) => g.mm.sem[2]) }, { name: "En pausa", labels: nom, values: porPM.map((g) => g.mm.pausa) },
+          ], { x: 0.5, y: 3.55, w: 6.0, h: 3.45, barDir: "bar", barGrouping: "stacked", chartColors: [PPT.Verde, PPT.Amarillo, PPT.Rojo, PPT.gris], catAxisOrientation: "maxMin",
+            catAxisLabelFontSize: 10, catAxisLabelFontFace: F, valAxisLabelFontSize: 9, valAxisMinVal: 0, valAxisMajorUnit: 1, showLegend: true, legendPos: "t", legendFontSize: 10,
+            showValue: true, dataLabelFontSize: 10, dataLabelColor: PPT.blanco, dataLabelFontBold: true, dataLabelFormatCode: "0;;;", valGridLine: { color: "E5E5E5", size: 0.5 } });
+          s.addText("Avance real vs. planeado por PM (promedio de sus activos)", { x: 6.85, y: 3.2, w: 6.0, h: 0.35, fontFace: F, fontSize: 13, bold: true, color: PPT.azul, margin: 0 });
+          s.addChart(pptx.ChartType.bar, [{ name: "Planeado", labels: nom, values: porPM.map((g) => g.mm.plan) }, { name: "Real", labels: nom, values: porPM.map((g) => g.mm.real) }],
+            { x: 6.85, y: 3.55, w: 5.98, h: 3.45, barDir: "bar", barGrouping: "clustered", chartColors: [PPT.claro, PPT.azul], valAxisMaxVal: 100, valAxisMinVal: 0, catAxisOrientation: "maxMin",
+              catAxisLabelFontSize: 10, catAxisLabelFontFace: F, valAxisLabelFontSize: 9, showLegend: true, legendPos: "t", legendFontSize: 10, showValue: true, dataLabelFontSize: 8, dataLabelPosition: "outEnd", valGridLine: { color: "E5E5E5", size: 0.5 } });
+          return s;
+        }
         s.addText("Salud de los proyectos activos (semáforo)", { x: 0.5, y: 3.2, w: 4.2, h: 0.35, fontFace: F, fontSize: 13, bold: true, color: PPT.azul, margin: 0 });
         s.addChart(pptx.ChartType.doughnut, [{ name: "Semáforo", labels: ["Verde", "Amarillo", "Rojo"], values: m.sem }], { x: 0.5, y: 3.55, w: 4.2, h: 3.4, holeSize: 55,
           chartColors: [PPT.Verde, PPT.Amarillo, PPT.Rojo], showLegend: true, legendPos: "b", legendFontSize: 11, legendFontFace: F, showPercent: false, showValue: true, dataLabelColor: PPT.blanco, dataLabelFontSize: 12, dataLabelFontBold: true });
@@ -5985,7 +6003,6 @@ ${x.h}</section>`).join("")}
         if (!orden.length) return laminasEjecutivo1([], "Todos");
         // Por cada PM: su tablero (proyectos, avance, semáforo) y luego su tabla del informe ejecutivo.
         orden.forEach(([pmN, l]) => {
-          if (orden.length > 1) resumen(l, metricas(l), `Resumen ejecutivo · ${corta(pmN, 40)}`, `Proyectos de ${pmN} activos o en pausa`);
           laminasEjecutivo1(l, pmN);
         });
       };
