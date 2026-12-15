@@ -6272,6 +6272,100 @@ ${x.h}</section>`).join("")}
     proy: { t: "Proyecto", v: (x) => (proyecto(x.ID_Proyecto) || {}).Nombre || x.ID_Proyecto, ancho: 30 },
     idp: { t: "ID proyecto", v: (x) => x.ID_Proyecto, ancho: 12 },
   };
+  // ---------- Asistente de redacción (plan de acción y detalle de la desviación) ----------
+  // Sin clave de IA: corrige y ordena el texto con reglas, revisa que esté completo y arma la instrucción para pulirlo en Copilot.
+  const ABREV = [[/\bxq\b|\bpq\b/gi, "porque"], [/\bq\b/gi, "que"], [/\btb\b|\btmb\b/gi, "también"], [/\bx\b(?=\s+[a-záéíóúñ])/gi, "por"], [/\binfo\b/gi, "información"],
+    [/\baprox\b\.?/gi, "aproximadamente"], [/\bdpto\b\.?/gi, "departamento"], [/\bprov\b\.?/gi, "proveedor"], [/\bpdte\b\.?/gi, "pendiente"], [/\bcto\b\.?/gi, "contrato"]];
+  const MULETILLAS = /(^|\s)(b[aá]sicamente|digamos|o sea|pues|entonces|la verdad|como tal),?(?=\s)/gi;
+  // Tildes que casi siempre se olvidan en informes (-ción, -sión y palabras frecuentes de gestión).
+  const TILDES = [[/\b([a-zñ]+)cion\b/gi, "$1ción"], [/\b([a-zñ]+)sion\b/gi, "$1sión"], [/\bproxim([oa]s?)\b/gi, "próxim$1"], [/\btambien\b/gi, "también"], [/\bdias\b/gi, "días"],
+    [/\bcomite\b/gi, "comité"], [/\barea(s?)\b/gi, "área$1"], [/\btecnic([oa]s?)\b/gi, "técnic$1"], [/\bsera\b/gi, "será"], [/\bestaran\b/gi, "estarán"], [/\bdespues\b/gi, "después"],
+    [/\bmas tardar\b/gi, "más tardar"], [/\bsegun\b/gi, "según"], [/\baun\b(?= no)/gi, "aún"], [/\bunicamente\b/gi, "únicamente"], [/\bperiodo\b/gi, "periodo"]];
+  const conMayus = (orig, nuevo) => (orig.charAt(0) === orig.charAt(0).toUpperCase() ? nuevo.charAt(0).toUpperCase() + nuevo.slice(1) : nuevo);
+  const VERBO_INF = /^[a-záéíóúñ]+(ar|er|ir)(se|lo|la|los|las|le|les)?\b/i;
+  const VAGOS = /\b(revisar|mirar|analizar|hacer seguimiento|seguimiento|gestionar|validar|coordinar|trabajar en|ver)\b/i;
+  const CON_FECHA = /\b(\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?|\d{1,2} de [a-z]+|lunes|martes|miércoles|jueves|viernes|semana|mes|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|antes del|a más tardar|hoy|mañana)\b/i;
+  const CON_IMPACTO = /\b(retras|atras|afect|impact|desplaz|riesgo|días|semanas|fecha|bloque|impide|no permite|sobrecosto|costo)\w*/i;
+  const oracion = (t) => { let x = t.trim().replace(/\s+/g, " ").replace(/\s+([,.;:])/g, "$1").replace(/([,.;:])(?=[^\s\d])/g, "$1 ").replace(/([.,;:!?])\1+/g, "$1"); if (!x) return ""; x = x.charAt(0).toUpperCase() + x.slice(1); return /[.!?]$/.test(x) ? x : `${x}.`; };
+  function limpiarTexto(t) {
+    let x = String(t || "").replace(/\r/g, "");
+    ABREV.forEach(([rx, r]) => { x = x.replace(rx, r); });
+    TILDES.forEach(([rx, r]) => { x = x.replace(rx, (m, ...g) => conMayus(m, r.replace(/\$(\d)/g, (_, n) => g[n - 1] || ""))); });
+    return x.replace(MULETILLAS, "$1").replace(/[ \t]+/g, " ").replace(/\.{3,}/g, "…").trim();
+  }
+  // Plan de acción: una acción por línea, numerada y empezando por el verbo.
+  function mejorarPlan(t) {
+    const partes = limpiarTexto(t).split(/\n+|;\s*|(?<=[.!?])\s+|\s*\d+[.)]\s+|^\s*[-•*]\s*|\n\s*[-•*]\s*/m).map((x) => String(x || "").replace(/^[-•*\d.)\s]+/, "").trim()).filter((x) => x.length > 2);
+    const acciones = partes.map((x) => oracion(x.replace(/^(se va a|vamos a|se debe|se deben|hay que|debemos|se requiere|se necesita)\s+/i, "")));
+    return acciones.length > 1 ? acciones.map((a, i) => `${i + 1}. ${a}`).join("\n") : acciones[0] || "";
+  }
+  // Detalle: oraciones claras, sin abreviaturas ni muletillas.
+  const mejorarDetalle = (t) => limpiarTexto(t).split(/\n+/).map((l) => l.split(/(?<=[.!?])\s+/).map(oracion).join(" ")).filter(Boolean).join("\n");
+  function revisarRedaccion(tipo, t) {
+    const x = String(t || "").trim(), out = [];
+    if (!x) return [["mal", "Está vacío."]];
+    if (x.length < 25) out.push(["mal", "Es muy corto: el comité no va a entender el contexto. Escribe al menos una frase completa."]);
+    if (tipo === "plan") {
+      const acc = x.split(/\n+/).map((l) => l.replace(/^\d+[.)]\s*/, "").trim()).filter(Boolean);
+      if (acc.some((a) => !VERBO_INF.test(a))) out.push(["aviso", "Empieza cada acción con un verbo (Escalar, Reprogramar, Contratar…): así se entiende qué se va a hacer."]);
+      if (acc.some((a) => VAGOS.test(a) && a.split(/\s+/).length < 5)) out.push(["aviso", "Usa acciones concretas: «revisar», «gestionar» o «hacer seguimiento» no dicen qué va a cambiar."]);
+      if (!CON_FECHA.test(x)) out.push(["aviso", "Incluye para cuándo (una fecha o «antes del comité del 20 de enero»)."]);
+    } else {
+      if (!CON_IMPACTO.test(x)) out.push(["aviso", "Di el impacto: cuánto retrasa, qué fecha o entregable afecta."]);
+      if (/\b(no sé|creo que|al parecer|tal vez)\b/i.test(x)) out.push(["aviso", "Evita expresiones de duda en un informe ejecutivo: escribe lo que se sabe y, si falta confirmar, dilo así."]);
+    }
+    if (x.length > 400) out.push(["aviso", "Es largo para una lámina: deja lo esencial (máximo 2 o 3 líneas)."]);
+    if (!out.length) out.push(["bien", "Se lee claro y completo."]);
+    return out;
+  }
+  function instruccionIA(tipo, t, p, ctx) {
+    const que = tipo === "plan" ? "el plan de acción" : "el detalle de la desviación";
+    return [`Actúa como profesional de una PMO hospitalaria. Mejora la redacción de ${que} de un proyecto para un informe ejecutivo que se presenta en comité.`,
+      "Reglas: español de Colombia, tono profesional y directo, máximo 3 líneas, no inventes datos, fechas ni responsables que no estén en el texto, sin viñetas decorativas ni rayas.",
+      tipo === "plan" ? "Escribe acciones concretas que empiecen por un verbo en infinitivo, numeradas si son varias, con su fecha si el texto la tiene." : "Explica la causa y el impacto en el cronograma o el alcance en una o dos oraciones.",
+      "", `Proyecto: ${p.Nombre}`, `Avance planeado ${numA(p.Avance_Planeado) ?? "—"}% · ejecutado ${numA(p.Avance_Real) ?? "—"}%`,
+      ctx.causa ? `Causa de la desviación: ${ctx.causa}` : "", ctx.otro ? `${tipo === "plan" ? "Detalle de la desviación" : "Plan de acción"}: ${ctx.otro}` : "",
+      "", `Texto a mejorar:`, t, "", "Devuélveme solo el texto mejorado."].filter((l, i, a) => l !== "" || (a[i - 1] !== "")).join("\n");
+  }
+  // Coloca el asistente debajo de un textarea del formulario.
+  function asistenteRedaccion(ta, tipo, p, ctx) {
+    if (!ta || ta.dataset.asistente) return;
+    ta.dataset.asistente = "1";
+    const caja = document.createElement("div"); caja.className = "red-caja";
+    caja.innerHTML = `<div class="red-barra"><button type="button" class="btn chico" data-red="mejorar">✨ Mejorar redacción</button><button type="button" class="btn chico enlace" data-red="ia" title="Copia una instrucción con el texto y el contexto para pegarla en Copilot">Pulir con IA (Copilot)</button></div><div class="red-panel" hidden></div>`;
+    ta.insertAdjacentElement("afterend", caja);
+    const panel = caja.querySelector(".red-panel");
+    const pintar = (prop) => {
+      const rev = revisarRedaccion(tipo, prop);
+      panel.hidden = false;
+      panel.innerHTML = `<div class="red-tit">Propuesta (puedes editarla)</div><textarea class="red-prop" rows="${Math.min(8, Math.max(3, prop.split("\n").length + 1))}">${esc(prop)}</textarea>
+        <ul class="red-rev">${rev.map(([n, t]) => `<li class="${n}">${n === "bien" ? "✓" : n === "mal" ? "✕" : "•"} ${esc(t)}</li>`).join("")}</ul>
+        <div class="red-acc"><button type="button" class="btn chico primario" data-red="usar">Usar esta versión</button><button type="button" class="btn chico" data-red="cerrar">Descartar</button></div>`;
+      const pr = panel.querySelector(".red-prop");
+      pr.addEventListener("input", () => { const ul = panel.querySelector(".red-rev"); ul.innerHTML = revisarRedaccion(tipo, pr.value).map(([n, t]) => `<li class="${n}">${n === "bien" ? "✓" : n === "mal" ? "✕" : "•"} ${esc(t)}</li>`).join(""); });
+      panel.querySelector('[data-red="usar"]').addEventListener("click", () => { ta.value = pr.value; ta.dispatchEvent(new Event("input", { bubbles: true })); panel.hidden = true; panel.innerHTML = ""; ta.focus(); });
+      panel.querySelector('[data-red="cerrar"]').addEventListener("click", () => { panel.hidden = true; panel.innerHTML = ""; });
+    };
+    caja.querySelector('[data-red="mejorar"]').addEventListener("click", () => {
+      if (!ta.value.trim()) { pintar(""); return; }
+      pintar(tipo === "plan" ? mejorarPlan(ta.value) : mejorarDetalle(ta.value));
+    });
+    caja.querySelector('[data-red="ia"]').addEventListener("click", async () => {
+      if (!ta.value.trim()) { toast("Escribe primero el texto que quieres mejorar.", true); return; }
+      const ok = await copiarTexto(instruccionIA(tipo, ta.value, p, ctx()));
+      panel.hidden = false;
+      panel.innerHTML = `<div class="red-tit">${ok ? "✓ Instrucción copiada" : "Copia la instrucción"}</div>
+        <p class="sub">Ábrela en Copilot (con tu cuenta de FSFB), pega con <kbd>Ctrl</kbd>+<kbd>V</kbd> y trae aquí la respuesta.</p>
+        <div class="red-acc"><a class="btn chico" href="https://m365.cloud.microsoft/chat" target="_blank" rel="noopener">Abrir Copilot</a><button type="button" class="btn chico" data-red="pegar">Pegar la respuesta aquí</button><button type="button" class="btn chico enlace" data-red="cerrar">Cerrar</button></div>
+        <textarea class="red-prop" rows="4" placeholder="Pega aquí lo que te respondió Copilot y pulsa «Usar esta versión»" hidden></textarea>`;
+      panel.querySelector('[data-red="cerrar"]').addEventListener("click", () => { panel.hidden = true; panel.innerHTML = ""; });
+      panel.querySelector('[data-red="pegar"]').addEventListener("click", () => {
+        const pr = panel.querySelector(".red-prop"); pr.hidden = false; pr.focus();
+        pr.addEventListener("input", () => { if (!panel.querySelector('[data-red="usar"]')) { const b = document.createElement("button"); b.type = "button"; b.className = "btn chico primario"; b.dataset.red = "usar"; b.textContent = "Usar esta versión"; b.addEventListener("click", () => { ta.value = pr.value.trim(); ta.dispatchEvent(new Event("input", { bubbles: true })); panel.hidden = true; panel.innerHTML = ""; }); panel.querySelector(".red-acc").prepend(b); } });
+      });
+    });
+  }
+
   // ---------- Informe ejecutivo de proyectos ----------
   // Por proyecto: % planeado, % ejecutado (avance real), razón de desviación (causa de la lista + detalle), plan de acción, responsable y fecha de estado.
   // Se diligencia en la ficha del proyecto; es obligatorio cuando el proyecto va más de 5 pp por debajo del plan o en amarillo/rojo.
@@ -6324,6 +6418,13 @@ ${x.h}</section>`).join("")}
       const falta = [!fd.Causa_Desviacion && "la razón de desviación", !String(fd.Plan_Accion || "").trim() && "el plan de acción", !String(fd.Responsable_Plan || "").trim() && "el responsable"].filter(Boolean);
       return falta.length ? `El proyecto está desviado: falta ${falta.length > 1 ? `${falta.slice(0, -1).join(", ")} y ${falta[falta.length - 1]}` : falta[0]}.` : "";
     }, { textoBoton: "Guardar" });
+    // Asistente de redacción en el detalle y el plan de acción.
+    const f = document.querySelector("#m-form");
+    if (f) {
+      const val = (k) => (f.querySelector(`[name="${k}"]`) || {}).value || "";
+      asistenteRedaccion(f.querySelector('[name="Detalle_Desviacion"]'), "detalle", p, () => ({ causa: val("Causa_Desviacion"), otro: val("Plan_Accion") }));
+      asistenteRedaccion(f.querySelector('[name="Plan_Accion"]'), "plan", p, () => ({ causa: val("Causa_Desviacion"), otro: val("Detalle_Desviacion") }));
+    }
   }
   // Tarjeta en la ficha (pestaña Resumen).
   function cardInformeEjecutivo(p, puede) {
