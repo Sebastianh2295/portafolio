@@ -630,6 +630,35 @@
     return puntos;
   }
 
+  // Dashboard segmentado por PM: una fila por gerente con sus proyectos, avance, semáforo y desviaciones. Clic = filtrar el portafolio por ese PM.
+  function cardPorPM(ps) {
+    const grupos = new Map();
+    ps.filter(CUENTAN).forEach((p) => { const k = lc(p.PM || ""); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+    if (!grupos.size) return "";
+    const COL = { Verde: "#2e8b57", Amarillo: "#e0a800", Rojo: "#c0392b" };
+    const filas = [...grupos.entries()].map(([k, l]) => {
+      const act = l.filter((p) => p.Estado === "Activo"), prom = (f) => (act.length ? act.reduce((a, p) => a + (Number(p[f]) || 0), 0) / act.length : null);
+      const real = prom("Avance_Real"), plan = prom("Avance_Planeado"), d = real === null ? null : r1(real - plan);
+      const sem = ["Verde", "Amarillo", "Rojo"].map((x) => [x, act.filter((p) => p.Semaforo === x).length]);
+      const fases = {}; act.forEach((p) => { const f = p.Fase || "Sin fase"; fases[f] = (fases[f] || 0) + 1; });
+      const salud = act.map(analisisPMO).filter((a) => a.puntaje !== null), sp = salud.length ? Math.round(salud.reduce((a, x) => a + x.puntaje, 0) / salud.length) : null;
+      return { k, nombre: k ? nombreUsuario(l[0].PM) : "Sin PM asignado", correo: k ? l[0].PM : "", act: act.length, pausa: l.filter((p) => p.Estado === "En pausa").length, real, plan, d, sem, fases,
+        desv: l.filter(exigeDesv).length, falta: l.filter(faltaInforme).length, sp, nivel: sp === null ? "" : sp >= 80 ? "bien" : sp >= 55 ? "medio" : "mal" };
+    }).sort((a, b) => (a.k === "") - (b.k === "") || a.nombre.localeCompare(b.nombre, "es"));
+    const filtroPM = S.filtros.pm ? lc(S.filtros.pm) : "";
+    return `<div class="card"><div class="titulo-fila"><h2>Por PM</h2><span class="sub">${filas.length} PM · proyectos activos y en pausa · clic en un PM para ver solo sus proyectos</span></div>
+      <div class="tabla-scroll"><table class="dpm-tabla no-orden"><thead><tr><th>PM</th><th class="num">Activos</th><th class="num">En pausa</th><th>Fases</th><th>Avance real / plan</th><th>Semáforo</th><th class="num">Con desviación</th><th class="num">Sin explicar</th><th class="num">Salud</th></tr></thead><tbody>
+      ${filas.map((f) => `<tr class="${f.correo ? "clic" : ""} ${filtroPM && filtroPM === f.k ? "dpm-activo" : ""}" ${f.correo ? `data-dpm="${esc(f.correo)}" title="Ver solo los proyectos de ${esc(f.nombre)}"` : ""}>
+        <td>${avatar(f.nombre)} <b>${esc(f.nombre)}</b></td>
+        <td class="num"><b>${f.act}</b></td><td class="num">${f.pausa || `<span class="sub">0</span>`}</td>
+        <td class="sub">${Object.entries(f.fases).sort((a, b) => ordenFase({ Fase: a[0] }) - ordenFase({ Fase: b[0] })).map(([x, n]) => `${esc(x)} ${n}`).join(" · ") || "—"}</td>
+        <td>${f.real === null ? `<span class="sub">—</span>` : `<div class="dpm-av"><div class="bala-pista"><span class="bala-real" style="width:${Math.min(100, f.real)}%"></span><span class="bala-plan" style="left:${Math.min(100, f.plan)}%"></span></div><span><b>${n1(f.real)}%</b> <span class="sub">/ ${n1(f.plan)}%</span> <span class="${f.d < -5 ? "texto-rojo" : "sub"}">(${f.d > 0 ? "+" : ""}${n1(f.d)} pp)</span></span></div>`}</td>
+        <td><div class="dpm-sem">${f.sem.filter(([, n]) => n).map(([x, n]) => `<span class="dpm-dot" style="background:${COL[x]}" title="${x}: ${n}">${n}</span>`).join("") || `<span class="sub">—</span>`}</div></td>
+        <td class="num">${f.desv ? `<b class="texto-rojo">${f.desv}</b>` : `<span class="sub">0</span>`}</td>
+        <td class="num">${f.falta ? `<b class="texto-rojo">${f.falta}</b>` : `<span class="sub">0</span>`}</td>
+        <td class="num">${f.sp === null ? `<span class="sub">—</span>` : `<span class="salud ${f.nivel}">${f.sp}</span>`}</td></tr>`).join("")}
+      </tbody></table></div>${filtroPM ? `<p class="sub dpm-nota">Viendo solo un PM. <button class="btn enlace" data-dpm="">Ver todos los PM</button></p>` : ""}</div>`;
+  }
   function vDashboard(el) {
     const ps = filtrados();
     const k = R.kpis(ps, S.datos.Seguimientos);
@@ -699,6 +728,7 @@
           const spi = pv > 0 ? ev / pv : null, cpi = ac > 0 ? evc / ac : null, f = (x) => (x === null ? "—" : x.toFixed(2).replace(".", ","));
           return tarjeta("Desempeño (valor ganado)", `${f(spi)} · ${f(cpi)}`, "SPI cronograma · CPI costo (1 = según plan)", (spi !== null && spi < 0.9) || (cpi !== null && cpi < 0.9), "activos"); })()}
       </div>
+      ${cardPorPM(ps)}
       ${cardAnalistaPMO()}
       ${cardAlertasEsfuerzo(ps)}
 
@@ -727,6 +757,7 @@
       <div class="card"><h2>Curva S del presupuesto (proyectos activos)</h2>${(() => { S._curvaD = datosCurvaS(activos); return S._curvaD ? `<div class="grafico-alto"><canvas id="g-curvas"></canvas></div><p class="sub">Planeado acumulado según la línea base de cada proyecto contra el ejecutado reportado en los seguimientos. Si la línea real va por encima, se gasta más rápido de lo planeado.</p>` : vacio("Registra presupuesto y fechas en los proyectos activos para ver la curva S."); })()}</div>`;
 
     enlazarFiltros();
+    el.querySelectorAll("[data-dpm]").forEach((tr) => tr.addEventListener("click", () => { S.filtros.pm = tr.dataset.dpm || ""; render(); }));
     el.querySelectorAll("[data-kpi]").forEach((b) => b.addEventListener("click", () => {
       const d = b.dataset.kpi;
       if (d === "seguimiento") return ir("seguimiento");

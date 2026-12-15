@@ -1547,3 +1547,16 @@ kbd { border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4
 .red-rev li.bien { color: var(--verde); }
 .red-acc { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ie-tabla tr.ie-grupo td { background: var(--superficie-2); border-top: 2px solid var(--azul); padding-top: 8px; }
+
+/* ---------- v111: dashboard por PM ---------- */
+.dpm-tabla td { vertical-align: middle; }
+.dpm-tabla tr.clic { cursor: pointer; }
+.dpm-tabla tr.clic:hover td { background: var(--hover); }
+.dpm-tabla tr.dpm-activo td { background: var(--superficie-2); box-shadow: inset 0 0 0 9999px rgba(0, 16, 158, .04); }
+.dpm-tabla td.num, .dpm-tabla th.num { text-align: center; }
+.dpm-av { display: flex; align-items: center; gap: 8px; min-width: 230px; }
+.dpm-av .bala-pista { flex: 1; min-width: 90px; }
+.dpm-sem { display: flex; gap: 4px; }
+.dpm-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 11px; color: #fff; font-size: 12px; font-weight: 700; padding: 0 5px; }
+.dpm-nota { margin: 8px 0 0; }
+.dpm-av > span { white-space: nowrap; }
