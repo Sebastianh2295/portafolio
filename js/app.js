@@ -5907,28 +5907,38 @@ ${x.h}</section>`).join("")}
       // 3b. Informe ejecutivo: % planeado, % ejecutado, razón de desviación, plan de acción, responsable y fecha de estado.
       const laminasEjecutivo = (lista) => {
         const orden = lista.slice().sort((a, b) => ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
-        const alto = (p) => Math.max(1, Math.ceil(Math.max(razonTxt(p).length / 34, String(p.Plan_Accion || "").length / 40, 1)));
-        // Paginar por altura estimada (los textos largos ocupan más de una línea).
+        // Alto de cada fila estimado por líneas de texto (8,5 pt ≈ 15,5 caracteres por pulgada), para llenar bien cada lámina.
+        const FS = 8.5, LH = 0.135, CPI = 17, DISP = 5.05, W = [2.3, 0.85, 0.75, 0.85, 2.55, 2.95, 1.25, 0.83];   // proyecto, estado, %plan, %ejec, razón, plan, responsable, fecha
+        const lineas = (t, w) => String(t || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / ((w - 0.1) * CPI))), 0);
+        const txtRazon = (p) => (faltaInforme(p) && !p.Causa_Desviacion ? "Sin registrar" : corta(razonTxt(p), 220));
+        const txtPlan = (p) => (p.Plan_Accion ? corta(p.Plan_Accion, 260) : faltaInforme(p) ? "Sin registrar" : "—");
+        const altoFila = (p) => Math.max(2, lineas(p.Nombre, W[0]), lineas(txtRazon(p), W[4]), lineas(txtPlan(p), W[5]), lineas(p.Responsable_Plan, W[6])) * LH + 0.07;
+        const altos = orden.map(altoFila), total = altos.reduce((a, b) => a + b, 0);
+        // Páginas necesarias y reparto parejo de filas entre ellas (sin láminas medio vacías).
+        const nPag = Math.max(1, Math.ceil(total / DISP)), meta = Math.min(DISP, total / nPag + Math.max(0, ...altos) * 0.5);
         const pags = []; let act = [], h = 0;
-        orden.forEach((p) => { const a = Math.min(alto(p), 4); if (act.length && h + a > 13) { pags.push(act); act = []; h = 0; } act.push(p); h += a; });
+        orden.forEach((p, k) => { const a = altos[k]; if (act.length && (h + a > DISP || (h >= meta && pags.length < nPag - 1))) { pags.push(act); act = []; h = 0; } act.push(p); h += a; });
         if (act.length || !pags.length) pags.push(act);
         const nDesv = lista.filter(exigeDesv).length, nFalta = lista.filter(faltaInforme).length;
         pags.forEach((pag, k) => {
           const s = lamina(pags.length > 1 ? `Informe ejecutivo de proyectos (${k + 1}/${pags.length})` : "Informe ejecutivo de proyectos",
             `${lista.length} proyecto(s) activos o en pausa · ${nDesv} con desviación${nFalta ? ` · ${nFalta} sin explicar` : ""} · desviación = más de ${UMBRAL_DESV} pp por debajo del plan o semáforo amarillo/rojo`);
           if (!pag.length) return vacioTxt(s, "No hay proyectos activos o en pausa.");
-          const filas = [[cab("Nombre del proyecto"), cab("% Planeado", { align: "center" }), cab("% Ejecutado", { align: "center" }), cab("Razón de desviación"), cab("Plan de acción"), cab("Responsable"), cab("Fecha de estado", { align: "center" })]];
+          const filas = [[cab("Nombre del proyecto"), cab("Estado", { align: "center" }), cab("% Planeado", { align: "center" }), cab("% Ejecutado", { align: "center" }), cab("Razón de desviación"), cab("Plan de acción"), cab("Responsable"), cab("Fecha de estado", { align: "center" })]];
           pag.forEach((p, i) => {
-            const d = desvDe(p), mal = d !== null && d < -UMBRAL_DESV, falta = faltaInforme(p), chico = { fontSize: 9 };
-            filas.push([celda(corta(p.Nombre, 46), i, { bold: true, ...chico }),
-              celda(numA(p.Avance_Planeado) !== null ? `${numA(p.Avance_Planeado)}%` : "—", i, { align: "center" }),
-              celda(numA(p.Avance_Real) !== null ? `${numA(p.Avance_Real)}%${d !== null ? `\n(${d > 0 ? "+" : ""}${d} pp)` : ""}` : "—", i, { align: "center", color: mal ? PPT.Rojo : PPT.texto, bold: mal }),
-              celda(falta && !p.Causa_Desviacion ? "Sin registrar" : corta(razonTxt(p), 150), i, { ...chico, color: falta && !p.Causa_Desviacion ? PPT.Rojo : PPT.texto, italic: !p.Causa_Desviacion }),
-              celda(p.Plan_Accion ? corta(p.Plan_Accion, 170) : falta ? "Sin registrar" : "—", i, { ...chico, color: falta && !p.Plan_Accion ? PPT.Rojo : PPT.texto, italic: !p.Plan_Accion }),
+            const d = desvDe(p), mal = d !== null && d < -UMBRAL_DESV, falta = faltaInforme(p), chico = { fontSize: FS };
+            const colEst = { Activo: PPT.Verde, "En pausa": PPT.Amarillo }[p.Estado] || PPT.sec;
+            filas.push([celda(p.Nombre, i, { bold: true, ...chico }),
+              celda(p.Estado || "—", i, { align: "center", ...chico, bold: true, color: colEst === PPT.Amarillo ? "9A6700" : colEst }),
+              celda(numA(p.Avance_Planeado) !== null ? `${numA(p.Avance_Planeado)}%` : "—", i, { align: "center", ...chico }),
+              celda(numA(p.Avance_Real) !== null ? `${numA(p.Avance_Real)}%${d !== null ? `\n(${d > 0 ? "+" : ""}${d} pp)` : ""}` : "—", i, { align: "center", ...chico, color: mal ? PPT.Rojo : PPT.texto, bold: mal }),
+              celda(txtRazon(p), i, { ...chico, color: falta && !p.Causa_Desviacion ? PPT.Rojo : PPT.texto, italic: !p.Causa_Desviacion }),
+              celda(txtPlan(p), i, { ...chico, color: falta && !p.Plan_Accion ? PPT.Rojo : PPT.texto, italic: !p.Plan_Accion }),
               celda(p.Responsable_Plan || (falta ? "Sin registrar" : "—"), i, { ...chico, color: falta && !p.Responsable_Plan ? PPT.Rojo : PPT.texto }),
               celda(p.Fecha_Estado ? fecha(p.Fecha_Estado) : "—", i, { align: "center", ...chico })]);
           });
-          tabla(s, filas, [2.55, 0.95, 1.05, 2.75, 3.0, 1.15, 0.88], 1.5, { rowH: 0.3 });
+          filas[0].forEach((c) => { c.options.fontSize = 9; });
+          tabla(s, filas, W, 1.45, { rowH: [0.34, ...pag.map(altoFila)], margin: [2, 4, 2, 4], valign: "middle" });
         });
       };
 
