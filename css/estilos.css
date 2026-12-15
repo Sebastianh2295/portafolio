@@ -1546,3 +1546,4 @@ kbd { border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4
 .red-rev li.aviso { color: #8a5a00; }
 .red-rev li.bien { color: var(--verde); }
 .red-acc { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ie-tabla tr.ie-grupo td { background: var(--superficie-2); border-top: 2px solid var(--azul); padding-top: 8px; }

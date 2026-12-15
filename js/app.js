@@ -5907,10 +5907,10 @@ ${x.h}</section>`).join("")}
       }
 
       // 3b. Informe ejecutivo: % planeado, % ejecutado, razón de desviación, plan de acción, responsable y fecha de estado.
-      const laminasEjecutivo = (lista) => {
+      const laminasEjecutivo1 = (lista, pmN) => {
         const orden = lista.slice().sort((a, b) => (ordenEstado(a) - ordenEstado(b)) || (ordenFase(a) - ordenFase(b)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
         // Alto de cada fila estimado por líneas de texto (8,5 pt ≈ 15,5 caracteres por pulgada), para llenar bien cada lámina.
-        const FS = 8, LH = 0.128, CPI = 17.5, DISP = 4.95, W = [2.1, 0.8, 0.95, 0.72, 0.8, 2.4, 2.66, 1.0, 0.9];   // proyecto, estado, fase, %plan, %ejec, razón, plan, responsable, fecha
+        const FS = 8, LH = 0.128, CPI = 19.5, DISP = 4.95, W = [2.1, 0.8, 0.95, 0.72, 0.8, 2.4, 2.66, 1.0, 0.9];   // proyecto, estado, fase, %plan, %ejec, razón, plan, responsable, fecha
         const lineas = (t, w) => String(t || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / ((w - 0.1) * CPI))), 0);
         // Texto completo (sin recortar); las listas «1. … 2. …» escritas en una sola línea se parten en renglones.
         const enLineas = (t) => String(t || "").replace(/\r/g, "").replace(/\s+(?=(?:[2-9]|1\d)[.)]\s)/g, "\n").replace(/\s+-\s+(?=[A-ZÁÉÍÓÚÑ])/g, "\n- ").replace(/\n{2,}/g, "\n").trim();
@@ -5925,8 +5925,8 @@ ${x.h}</section>`).join("")}
         if (act.length || !pags.length) pags.push(act);
         const nDesv = lista.filter(exigeDesv).length, nFalta = lista.filter(faltaInforme).length;
         pags.forEach((pag, k) => {
-          const s = lamina(pags.length > 1 ? `Informe ejecutivo de proyectos (${k + 1}/${pags.length})` : "Informe ejecutivo de proyectos",
-            `${lista.length} proyecto(s) activos o en pausa · ${nDesv} con desviación${nFalta ? ` · ${nFalta} sin explicar` : ""} · desviación = más de ${UMBRAL_DESV} pp por debajo del plan o semáforo amarillo/rojo`);
+          const s = lamina(`Informe ejecutivo · ${corta(pmN, 40)}${pags.length > 1 ? ` (${k + 1}/${pags.length})` : ""}`,
+            `${lista.length} proyecto(s) activos o en pausa · ${nDesv} con desviación${nFalta ? ` · ${nFalta} sin explicar` : ""} (más de ${UMBRAL_DESV} pp bajo el plan o en amarillo/rojo)`);
           if (!pag.length) return vacioTxt(s, "No hay proyectos activos o en pausa.");
           const filas = [[cab("Nombre del proyecto"), cab("Estado", { align: "center" }), cab("Fase", { align: "center" }), cab("% Planeado", { align: "center" }), cab("% Ejecutado", { align: "center" }), cab("Razón de desviación"), cab("Plan de acción"), cab("Responsable"), cab("Fecha de estado", { align: "center" })]];
           pag.forEach((p, i) => {
@@ -5945,6 +5945,15 @@ ${x.h}</section>`).join("")}
           filas[0].forEach((c) => { c.options.fontSize = 9; });
           tabla(s, filas, W, 1.45, { rowH: [0.34, ...pag.map(altoFila)], margin: [2, 4, 2, 4], valign: "middle" });
         });
+      };
+
+      // Informe ejecutivo dividido por PM: una sección (una o más láminas) por cada PM, en orden alfabético.
+      const laminasEjecutivo = (lista) => {
+        const grupos = new Map();
+        lista.forEach((p) => { const k = lc(p.PM || ""); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+        const orden = [...grupos.entries()].map(([k, l]) => [k ? nombreUsuario(l[0].PM) : "Sin PM asignado", l]).sort((a, b) => (a[0] === "Sin PM asignado") - (b[0] === "Sin PM asignado") || a[0].localeCompare(b[0], "es"));
+        if (!orden.length) return laminasEjecutivo1([], "Todos");
+        orden.forEach(([pmN, l]) => laminasEjecutivo1(l, pmN));
       };
 
       // 4. Estado de los proyectos (tabla paginada)
@@ -6393,7 +6402,7 @@ ${x.h}</section>`).join("")}
   const ordenEstado = (p) => { const L = S.cat.Estado || ["Activo", "En pausa"]; const i = L.indexOf(p.Estado); return i < 0 ? 99 : i; };
   const ordenFase = (p) => { const L = S.cat.Fase || []; const i = L.indexOf(p.Fase); return i < 0 ? 99 : i; };
   const proyectosInforme = () => filtrados().filter((p) => CUENTAN(p))
-    .sort((a, b) => (ordenEstado(a) - ordenEstado(b)) || (faltaInforme(b) - faltaInforme(a)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
+    .sort((a, b) => String(nombreUsuario(a.PM) || "~").localeCompare(String(nombreUsuario(b.PM) || "~"), "es") || (ordenEstado(a) - ordenEstado(b)) || (ordenFase(a) - ordenFase(b)) || (faltaInforme(b) - faltaInforme(a)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
 
   // % planeado y % ejecutado editables desde el informe: se guardan en el proyecto (se ven en toda la app) y actualizan la fecha de estado.
   const edAvance = (p, campo, puede) => ed({ puede, tabla: "Proyectos", idCol: "ID_Proyecto", id: p.ID_Proyecto, campo, valor: p[campo] ?? "", tipo: "number", min: 0, max: 100, requerido: true,
@@ -6484,7 +6493,20 @@ ${x.h}</section>`).join("")}
       </div>
       <div class="card"><div class="titulo-fila"><h2>Informe ejecutivo de proyectos</h2><span class="sub">Haz clic en una celda para editarla (también % planeado y % ejecutado): la fecha de estado se actualiza sola y el avance cambia en toda la app.</span></div>
         ${ps.length ? `<div class="tabla-scroll"><table class="ie-tabla"><thead><tr><th>Proyecto</th><th>Estado</th><th>Fase</th><th>% Planeado</th><th>% Ejecutado</th><th>Razón de desviación</th><th>Detalle</th><th>Plan de acción</th><th>Responsable</th><th>Fecha de estado</th></tr></thead>
-          <tbody>${ps.map(fila).join("")}</tbody></table></div>` : vacio("No hay proyectos activos o en pausa con estos filtros.")}</div>`;
+          <tbody>${(() => {
+            // Dividido por PM: un encabezado por cada PM con sus proyectos debajo.
+            let html = "", pmAct = null;
+            ps.forEach((p, i) => {
+              const k = lc(p.PM || "");
+              if (k !== pmAct) {
+                pmAct = k;
+                const del = ps.filter((x) => lc(x.PM || "") === k), nd = del.filter(exigeDesv).length, nf = del.filter(faltaInforme).length;
+                html += `<tr class="grupo ie-grupo"><td colspan="10"><b>${esc(k ? nombreUsuario(p.PM) : "Sin PM asignado")}</b> <span class="sub">· ${del.length} proyecto(s) · ${nd} con desviación${nf ? ` · <span class="texto-rojo">${nf} sin explicar</span>` : ""}</span></td></tr>`;
+              }
+              html += fila(p, i);
+            });
+            return html;
+          })()}</tbody></table></div>` : vacio("No hay proyectos activos o en pausa con estos filtros.")}</div>`;
     enlazarFiltros();
     el.querySelectorAll("tr[data-ir-proyecto]").forEach((tr) => tr.addEventListener("click", (e) => { if (e.target.closest("td[data-ed]") || e.target.closest(".ed-caja")) return; ir("ficha", tr.dataset.irProyecto); }));
   }
