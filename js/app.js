@@ -2186,7 +2186,7 @@
       }
       if (c.tipo === "textarea") return `<textarea name="${c.k}" rows="3" placeholder="${esc(c.placeholder || "")}" ${dis}>${esc(v)}</textarea>`;
       const dl = c.sugerencias ? `<datalist id="dl-${c.k}">${c.sugerencias.map((o) => `<option value="${esc(o)}">`).join("")}</datalist>` : "";
-      return dl + `<input name="${c.k}" ${c.recurso ? "data-recurso" : ""} ${c.sugerencias ? `list="dl-${c.k}" autocomplete="off"` : ""} type="${c.tipo || "text"}" value="${esc(v)}" placeholder="${esc(c.placeholder || "")}" ${c.min !== undefined ? `min="${c.min}"` : ""} ${c.max !== undefined ? `max="${c.max}"` : ""} ${dis}>`;
+      return dl + `<input name="${c.k}" ${c.recurso ? "data-recurso" : ""} ${c.sugerencias ? `list="dl-${c.k}" autocomplete="off"` : ""} type="${c.tipo || "text"}" ${c.tipo === "number" ? `step="${c.step || "any"}"` : ""} value="${esc(v)}" placeholder="${esc(c.placeholder || "")}" ${c.min !== undefined ? `min="${c.min}"` : ""} ${c.max !== undefined ? `max="${c.max}"` : ""} ${dis}>`;
     };
     const cuerpo = campos.map((c) => (c.html ? `<div class="ancho form-html">${c.html}</div>` : c.seccion
       ? `<div class="form-seccion">${esc(c.seccion)}${c.ayuda ? `<span class="sub"> · ${esc(c.ayuda)}</span>` : ""}</div>`
@@ -4738,7 +4738,7 @@ ${x.h}</section>`).join("")}
       const sel = String(v0).split(/[,;]\s*/).map((x) => x.trim()).filter(Boolean);
       ctl = `<div class="ed-ctl ed-multi" tabindex="-1">${(cfg.opciones || []).map((o) => { const [val, t] = Array.isArray(o) ? o : [o, o]; return `<label class="check"><input type="checkbox" value="${esc(val)}" ${sel.includes(String(val)) ? "checked" : ""}> ${esc(t)}</label>`; }).join("")}<button type="button" class="btn chico primario ed-listo">Listo</button></div>`;
     } else if (cfg.tipo === "textarea") ctl = `<textarea class="ed-ctl" rows="3">${esc(v0)}</textarea>`;
-    else ctl = `<input class="ed-ctl" type="${cfg.tipo === "number" ? "number" : cfg.tipo === "date" ? "date" : "text"}" value="${esc(v0)}" ${cfg.min !== undefined ? `min="${cfg.min}"` : ""} ${cfg.max !== undefined ? `max="${cfg.max}"` : ""}>`;
+    else ctl = `<input class="ed-ctl" type="${cfg.tipo === "number" ? "number" : cfg.tipo === "date" ? "date" : "text"}" ${cfg.tipo === "number" ? `step="${cfg.step || "any"}"` : ""} value="${esc(v0)}" ${cfg.min !== undefined ? `min="${cfg.min}"` : ""} ${cfg.max !== undefined ? `max="${cfg.max}"` : ""}>`;
     td.innerHTML = `<div class="ed-caja">${ctl}<span class="ed-ayuda">${cfg.tipo === "multi" ? "Marca y pulsa Listo · Esc cancela" : cfg.tipo === "textarea" ? "Ctrl+Enter guarda · Esc cancela" : "Enter guarda · Esc cancela"}</span></div>`;
     td.querySelector(".ed-caja").addEventListener("click", (e) => e.stopPropagation());
     const i = td.querySelector(".ed-ctl");
@@ -5765,7 +5765,7 @@ ${x.h}</section>`).join("")}
         const filas = [];
         const filaP = (p) => {
           const d = (Number(p.Avance_Real) || 0) - (Number(p.Avance_Planeado) || 0);
-          return { txt: corta(p.Nombre, 34), sub: `${Number(p.Avance_Real) || 0}% / ${Number(p.Avance_Planeado) || 0}%`, a: p.Fecha_Inicio, b: p.Fecha_Fin_Plan, pct: Number(p.Avance_Real) || 0,
+          return { txt: corta(p.Nombre, 34), sub: `${n1(Number(p.Avance_Real) || 0)}% / ${n1(Number(p.Avance_Planeado) || 0)}%`, a: p.Fecha_Inicio, b: p.Fecha_Fin_Plan, pct: Number(p.Avance_Real) || 0,
             colorReal: p.Semaforo === "Rojo" || d < -15 ? PPT.Rojo : p.Semaforo === "Amarillo" ? "C98F00" : PPT.azul,
             hitos: S.datos.Hitos.filter((h) => h.ID_Proyecto === p.ID_Proyecto && h.Fecha_Plan).map((h) => ({ f: h.Fecha_Plan, color: colorHitoP(h) })), nivel: pm ? 0 : 1 };
         };
@@ -5910,10 +5910,12 @@ ${x.h}</section>`).join("")}
       const laminasEjecutivo = (lista) => {
         const orden = lista.slice().sort((a, b) => (ordenEstado(a) - ordenEstado(b)) || (ordenFase(a) - ordenFase(b)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
         // Alto de cada fila estimado por líneas de texto (8,5 pt ≈ 15,5 caracteres por pulgada), para llenar bien cada lámina.
-        const FS = 8.5, LH = 0.135, CPI = 17, DISP = 5.05, W = [2.1, 0.8, 0.95, 0.72, 0.8, 2.4, 2.66, 1.0, 0.9];   // proyecto, estado, fase, %plan, %ejec, razón, plan, responsable, fecha
+        const FS = 8, LH = 0.128, CPI = 17.5, DISP = 4.95, W = [2.1, 0.8, 0.95, 0.72, 0.8, 2.4, 2.66, 1.0, 0.9];   // proyecto, estado, fase, %plan, %ejec, razón, plan, responsable, fecha
         const lineas = (t, w) => String(t || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / ((w - 0.1) * CPI))), 0);
-        const txtRazon = (p) => (faltaInforme(p) && !p.Causa_Desviacion ? "Sin registrar" : corta(razonTxt(p), 220));
-        const txtPlan = (p) => (p.Plan_Accion ? corta(p.Plan_Accion, 260) : faltaInforme(p) ? "Sin registrar" : "—");
+        // Texto completo (sin recortar); las listas «1. … 2. …» escritas en una sola línea se parten en renglones.
+        const enLineas = (t) => String(t || "").replace(/\r/g, "").replace(/\s+(?=(?:[2-9]|1\d)[.)]\s)/g, "\n").replace(/\s+-\s+(?=[A-ZÁÉÍÓÚÑ])/g, "\n- ").replace(/\n{2,}/g, "\n").trim();
+        const txtRazon = (p) => (faltaInforme(p) && !p.Causa_Desviacion ? "Sin registrar" : enLineas(razonTxt(p)));
+        const txtPlan = (p) => (p.Plan_Accion ? enLineas(p.Plan_Accion) : faltaInforme(p) ? "Sin registrar" : "—");
         const altoFila = (p) => Math.max(2, lineas(p.Nombre, W[0]), lineas(p.Fase, W[2]), lineas(txtRazon(p), W[5]), lineas(txtPlan(p), W[6]), lineas(p.Responsable_Plan, W[7])) * LH + 0.07;
         const altos = orden.map(altoFila), total = altos.reduce((a, b) => a + b, 0);
         // Páginas necesarias y reparto parejo de filas entre ellas (sin láminas medio vacías).
@@ -5933,8 +5935,8 @@ ${x.h}</section>`).join("")}
             filas.push([celda(p.Nombre, i, { bold: true, ...chico }),
               celda(p.Estado || "—", i, { align: "center", ...chico, bold: true, color: colEst === PPT.Amarillo ? "9A6700" : colEst }),
               celda(p.Fase || "—", i, { align: "center", ...chico }),
-              celda(numA(p.Avance_Planeado) !== null ? `${numA(p.Avance_Planeado)}%` : "—", i, { align: "center", ...chico }),
-              celda(numA(p.Avance_Real) !== null ? `${numA(p.Avance_Real)}%${d !== null ? `\n(${d > 0 ? "+" : ""}${d} pp)` : ""}` : "—", i, { align: "center", ...chico, color: mal ? PPT.Rojo : PPT.texto, bold: mal }),
+              celda(pctTxt(p.Avance_Planeado), i, { align: "center", ...chico }),
+              celda(numA(p.Avance_Real) !== null ? `${pctTxt(p.Avance_Real)}${d !== null ? `\n(${d > 0 ? "+" : ""}${n1(d)} pp)` : ""}` : "—", i, { align: "center", ...chico, color: mal ? PPT.Rojo : PPT.texto, bold: mal }),
               celda(txtRazon(p), i, { ...chico, color: falta && !p.Causa_Desviacion ? PPT.Rojo : PPT.texto, italic: !p.Causa_Desviacion }),
               celda(txtPlan(p), i, { ...chico, color: falta && !p.Plan_Accion ? PPT.Rojo : PPT.texto, italic: !p.Plan_Accion }),
               celda(p.Responsable_Plan || (falta ? "Sin registrar" : "—"), i, { ...chico, color: falta && !p.Responsable_Plan ? PPT.Rojo : PPT.texto }),
@@ -5956,7 +5958,7 @@ ${x.h}</section>`).join("")}
           pag.forEach((p, i) => {
             const e = R.estadoSeguimiento(p, segs, corte), d = (Number(p.Avance_Real) || 0) - (Number(p.Avance_Planeado) || 0);
             filas.push([celda(corta(p.Nombre, 42), i, { bold: true }), ...(conPM ? [celda(corta(nombreUsuario(p.PM), 22), i)] : []), celda(p.Fase || "—", i), celda(p.Estado, i, { align: "center" }), semCelda(p.Semaforo, i),
-              celda(`${Number(p.Avance_Real) || 0}% / ${Number(p.Avance_Planeado) || 0}%`, i, { align: "center", color: d < -15 ? PPT.Rojo : PPT.texto, bold: d < -15 }), celda(fecha(p.Fecha_Fin_Plan), i, { align: "center" }),
+              celda(`${n1(Number(p.Avance_Real) || 0)}% / ${n1(Number(p.Avance_Planeado) || 0)}%`, i, { align: "center", color: d < -15 ? PPT.Rojo : PPT.texto, bold: d < -15 }), celda(fecha(p.Fecha_Fin_Plan), i, { align: "center" }),
               celda(e.ultimaFecha ? fecha(e.ultimaFecha) : "Sin registro", i, { align: "center" }),
               celda(e.estado, i, { align: "center", bold: e.estado !== "Al día", color: e.estado === "Vencido" ? PPT.Rojo : e.estado === "Por vencer" ? "9A6B00" : PPT.texto })]);
           });
@@ -6327,7 +6329,7 @@ ${x.h}</section>`).join("")}
     return [`Actúa como profesional de una PMO hospitalaria. Mejora la redacción de ${que} de un proyecto para un informe ejecutivo que se presenta en comité.`,
       "Reglas: español de Colombia, tono profesional y directo, máximo 3 líneas, no inventes datos, fechas ni responsables que no estén en el texto, sin viñetas decorativas ni rayas.",
       tipo === "plan" ? "Escribe acciones concretas que empiecen por un verbo en infinitivo, numeradas si son varias, con su fecha si el texto la tiene." : "Explica la causa y el impacto en el cronograma o el alcance en una o dos oraciones.",
-      "", `Proyecto: ${p.Nombre}`, `Avance planeado ${numA(p.Avance_Planeado) ?? "—"}% · ejecutado ${numA(p.Avance_Real) ?? "—"}%`,
+      "", `Proyecto: ${p.Nombre}`, `Avance planeado ${pctTxt(p.Avance_Planeado)} · ejecutado ${pctTxt(p.Avance_Real)}`,
       ctx.causa ? `Causa de la desviación: ${ctx.causa}` : "", ctx.otro ? `${tipo === "plan" ? "Detalle de la desviación" : "Plan de acción"}: ${ctx.otro}` : "",
       "", `Texto a mejorar:`, t, "", "Devuélveme solo el texto mejorado."].filter((l, i, a) => l !== "" || (a[i - 1] !== "")).join("\n");
   }
@@ -6375,7 +6377,10 @@ ${x.h}</section>`).join("")}
   // Se diligencia en la ficha del proyecto; es obligatorio cuando el proyecto va más de 5 pp por debajo del plan o en amarillo/rojo.
   const UMBRAL_DESV = 5;
   const numA = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
-  const desvDe = (p) => { const r = numA(p.Avance_Real), pl = numA(p.Avance_Planeado); return r === null || pl === null ? null : r - pl; };
+  const r1 = (n) => Math.round(Number(n) * 10) / 10;
+  const n1 = (n) => String(r1(n)).replace(".", ",");   // máximo un decimal, con coma
+  const pctTxt = (v) => { const n = numA(v); return n === null || Number.isNaN(n) ? "—" : `${n1(n)}%`; };
+  const desvDe = (p) => { const r = numA(p.Avance_Real), pl = numA(p.Avance_Planeado); return r === null || pl === null ? null : r1(r - pl); };
   const exigeDesv = (p) => { const d = desvDe(p); return (d !== null && d < -UMBRAL_DESV) || ["Amarillo", "Rojo"].includes(p.Semaforo); };
   const tieneInforme = (p) => !!(String(p.Causa_Desviacion || "").trim() && String(p.Plan_Accion || "").trim() && String(p.Responsable_Plan || "").trim());
   const faltaInforme = (p) => exigeDesv(p) && !tieneInforme(p);
@@ -6383,7 +6388,7 @@ ${x.h}</section>`).join("")}
     const t = [p.Causa_Desviacion, p.Detalle_Desviacion].map((x) => String(x || "").trim()).filter(Boolean);
     return t.length ? t.join(": ") : exigeDesv(p) ? "" : "Sin desviación";
   };
-  const desvTxt = (p) => { const d = desvDe(p); return d === null ? "—" : `${d > 0 ? "+" : ""}${d} pp`; };
+  const desvTxt = (p) => { const d = desvDe(p); return d === null ? "—" : `${d > 0 ? "+" : ""}${n1(d)} pp`; };
   // Orden por estado (Activo, En pausa… según la lista de Catálogos) y, dentro de cada estado, por fase.
   const ordenEstado = (p) => { const L = S.cat.Estado || ["Activo", "En pausa"]; const i = L.indexOf(p.Estado); return i < 0 ? 99 : i; };
   const ordenFase = (p) => { const L = S.cat.Fase || []; const i = L.indexOf(p.Fase); return i < 0 ? 99 : i; };
@@ -6397,7 +6402,7 @@ ${x.h}</section>`).join("")}
     const exige = exigeDesv(p), d = desvDe(p);
     const causas = S.cat.Causa_Desviacion || CATALOGOS_BASE.Causa_Desviacion;
     modal(`Informe ejecutivo · ${p.Nombre}`, [
-      { html: `<div class="ie-cifras"><div><span>% Planeado</span><b>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</b></div><div><span>% Ejecutado</span><b>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}</b></div><div><span>Desviación</span><b class="${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</b></div><div><span>Semáforo</span><b>${p.Semaforo ? chipSemaforo(p.Semaforo) : "—"}</b></div></div>
+      { html: `<div class="ie-cifras"><div><span>% Planeado</span><b>${pctTxt(p.Avance_Planeado)}</b></div><div><span>% Ejecutado</span><b>${pctTxt(p.Avance_Real)}</b></div><div><span>Desviación</span><b class="${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</b></div><div><span>Semáforo</span><b>${p.Semaforo ? chipSemaforo(p.Semaforo) : "—"}</b></div></div>
         <p class="sub">${exige ? "El proyecto está desviado: la razón, el plan de acción y el responsable son obligatorios." : "El proyecto va en línea con el plan: puedes dejar estos campos vacíos y en el informe saldrá «Sin desviación»."} Los porcentajes vienen del último seguimiento o del cronograma; si los cambias aquí, se actualizan en todo el portafolio.</p>` },
       { k: "Avance_Planeado", label: "% Planeado", tipo: "number", min: 0, max: 100, ayuda: "Lo que debería llevar el proyecto a la fecha de estado." },
       { k: "Avance_Real", label: "% Ejecutado", tipo: "number", min: 0, max: 100, ayuda: "Avance real del proyecto. Se actualiza en toda la app." },
@@ -6440,8 +6445,8 @@ ${x.h}</section>`).join("")}
         <div class="acciones">${p.Fecha_Estado ? `<span class="sub">Estado al ${fecha(p.Fecha_Estado)}</span>` : `<span class="sub">Sin fecha de estado</span>`}${puede ? `<button class="btn chico" data-ie-editar="${esc(p.ID_Proyecto)}">${tieneInforme(p) || p.Fecha_Estado ? "Actualizar" : "Diligenciar"}</button>` : ""}</div></div>
       ${falta ? `<p class="texto-rojo ie-aviso">El proyecto va ${desvDe(p) !== null && desvDe(p) < -UMBRAL_DESV ? `${-desvDe(p)} pp por debajo del plan` : `en ${p.Semaforo}`}: falta explicar la desviación y el plan de acción.</p>` : ""}
       <div class="ie-grid">
-        <div><span class="dato-k">% Planeado</span><b class="ie-ed"${edAvance(p, "Avance_Planeado", puede)}>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</b></div>
-        <div><span class="dato-k">% Ejecutado</span><b class="ie-ed"${edAvance(p, "Avance_Real", puede)}>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}</b></div>
+        <div><span class="dato-k">% Planeado</span><b class="ie-ed"${edAvance(p, "Avance_Planeado", puede)}>${pctTxt(p.Avance_Planeado)}</b></div>
+        <div><span class="dato-k">% Ejecutado</span><b class="ie-ed"${edAvance(p, "Avance_Real", puede)}>${pctTxt(p.Avance_Real)}</b></div>
         <div><span class="dato-k">Desviación</span><b class="${desvDe(p) !== null && desvDe(p) < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</b></div>
         <div class="ie-ancho"><span class="dato-k">Razón de desviación</span><div>${esc(razonTxt(p)) || `<span class="sub">Sin registrar</span>`}</div></div>
         <div class="ie-ancho"><span class="dato-k">Plan de acción</span><div>${esc(p.Plan_Accion || "") || `<span class="sub">${exigeDesv(p) ? "Sin registrar" : "—"}</span>`}</div></div>
@@ -6462,8 +6467,8 @@ ${x.h}</section>`).join("")}
       return `<tr class="${falta ? "ie-fila-falta" : ""}" data-ir-proyecto="${esc(p.ID_Proyecto)}">
         <td><b>${esc(p.Nombre)}</b><div class="sub">${esc(nombreUsuario(p.PM))}${p.Semaforo ? ` · ${esc(p.Semaforo)}` : ""}</div></td>
         <td>${chipEstadoP(p.Estado)}</td><td>${p.Fase ? chipFase(p.Fase) : `<span class="sub">—</span>`}</td>
-        <td class="num"${edAvance(p, "Avance_Planeado", puede)}>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</td>
-        <td class="num"${edAvance(p, "Avance_Real", puede)}>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}<div class="sub ${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</div></td>
+        <td class="num"${edAvance(p, "Avance_Planeado", puede)}>${pctTxt(p.Avance_Planeado)}</td>
+        <td class="num"${edAvance(p, "Avance_Real", puede)}>${pctTxt(p.Avance_Real)}<div class="sub ${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</div></td>
         <td${E("Causa_Desviacion", { tipo: "select", opciones: causas, cat: "Causa_Desviacion", vacio: "Sin desviación", etiqueta: "Razón de desviación" })}>${p.Causa_Desviacion ? `<b>${esc(p.Causa_Desviacion)}</b>` : falta ? `<span class="texto-rojo">Falta</span>` : `<span class="sub">Sin desviación</span>`}</td>
         <td${E("Detalle_Desviacion", { tipo: "textarea", etiqueta: "Detalle de la desviación" })}>${esc(p.Detalle_Desviacion || "") || `<span class="sub">—</span>`}</td>
         <td${E("Plan_Accion", { tipo: "textarea", etiqueta: "Plan de acción" })}>${esc(p.Plan_Accion || "") || (falta ? `<span class="texto-rojo">Falta</span>` : `<span class="sub">—</span>`)}</td>
