@@ -1525,7 +1525,7 @@ kbd { border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4
 .ie-cifras span { font-size: 12px; color: var(--texto2); }
 .ie-cifras b { font-size: 18px; }
 .ie-tabla td { vertical-align: top; }
-.ie-tabla td:nth-child(5), .ie-tabla td:nth-child(6) { min-width: 220px; white-space: pre-wrap; }
+.ie-tabla td:nth-child(7), .ie-tabla td:nth-child(8) { min-width: 220px; white-space: pre-wrap; }
 .ie-tabla td.num { text-align: center; white-space: nowrap; }
 .ie-tabla tr[data-ir-proyecto] { cursor: pointer; }
 .ie-fila-falta td:first-child { box-shadow: inset 4px 0 0 var(--rojo); }

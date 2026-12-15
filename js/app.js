@@ -5864,10 +5864,12 @@ ${x.h}</section>`).join("")}
       const resumen = (lista, m, titulo, sub) => {
         const s = lamina(titulo, sub);
         const desv = m.real - m.plan;
-        tile(s, 0.5, 1.55, 2.95, 1.45, "Proyectos activos", m.act.length, m.pausa ? `${m.pausa} en pausa` : "Ninguno en pausa");
-        tile(s, 3.6, 1.55, 2.95, 1.45, "Avance real vs. planeado", `${m.real}% / ${m.plan}%`, desv < -5 ? `${-desv} pp por debajo del plan` : desv > 5 ? `${desv} pp por encima del plan` : "En línea con el plan", desv < -15 ? PPT.Rojo : desv < -5 ? PPT.Amarillo : PPT.Verde);
-        tile(s, 6.7, 1.55, 2.95, 1.45, "Seguimientos al día", `${m.alDia}%`, m.vencSeg ? `${m.vencSeg} proyecto(s) con seguimiento vencido` : "Todos al día", m.vencSeg ? PPT.Rojo : PPT.Verde);
-        tile(s, 9.8, 1.55, 3.03, 1.45, "Compromisos vencidos", m.compV, `${m.compPV} por vencer · ${m.compAb} abiertos`, m.compV ? PPT.Rojo : PPT.Verde);
+        // Proyectos por estado y por fase (sin indicadores de seguimientos ni compromisos).
+        const fases = {}; m.act.forEach((p) => { const f = p.Fase || "Sin fase"; fases[f] = (fases[f] || 0) + 1; });
+        const fasesTxt = Object.entries(fases).sort((a, b) => ordenFase({ Fase: a[0] }) - ordenFase({ Fase: b[0] })).map(([f, n]) => `${f} ${n}`).join(" · ");
+        tile(s, 0.5, 1.55, 2.95, 1.45, "Proyectos activos", m.act.length, corta(fasesTxt || "—", 60));
+        tile(s, 3.6, 1.55, 2.95, 1.45, "Proyectos en pausa", m.pausa, m.pausa ? corta(lista.filter((p) => p.Estado === "En pausa").map((p) => p.Nombre).join(" · "), 60) : "Ninguno en pausa", m.pausa ? PPT.Amarillo : PPT.Verde);
+        tile(s, 6.7, 1.55, 6.13, 1.45, "Avance real vs. planeado (activos)", `${m.real}% / ${m.plan}%`, desv < -5 ? `${-desv} pp por debajo del plan` : desv > 5 ? `${desv} pp por encima del plan` : "En línea con el plan", desv < -15 ? PPT.Rojo : desv < -5 ? PPT.Amarillo : PPT.Verde);
         if (!m.act.length) return vacioTxt(s, "No hay proyectos activos en este alcance.", 3.8);
         s.addText("Salud de los proyectos activos (semáforo)", { x: 0.5, y: 3.2, w: 4.2, h: 0.35, fontFace: F, fontSize: 13, bold: true, color: PPT.azul, margin: 0 });
         s.addChart(pptx.ChartType.doughnut, [{ name: "Semáforo", labels: ["Verde", "Amarillo", "Rojo"], values: m.sem }], { x: 0.5, y: 3.55, w: 4.2, h: 3.4, holeSize: 55,
@@ -5906,13 +5908,13 @@ ${x.h}</section>`).join("")}
 
       // 3b. Informe ejecutivo: % planeado, % ejecutado, razón de desviación, plan de acción, responsable y fecha de estado.
       const laminasEjecutivo = (lista) => {
-        const orden = lista.slice().sort((a, b) => ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
+        const orden = lista.slice().sort((a, b) => (ordenEstado(a) - ordenEstado(b)) || (ordenFase(a) - ordenFase(b)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
         // Alto de cada fila estimado por líneas de texto (8,5 pt ≈ 15,5 caracteres por pulgada), para llenar bien cada lámina.
-        const FS = 8.5, LH = 0.135, CPI = 17, DISP = 5.05, W = [2.3, 0.85, 0.75, 0.85, 2.55, 2.95, 1.25, 0.83];   // proyecto, estado, %plan, %ejec, razón, plan, responsable, fecha
+        const FS = 8.5, LH = 0.135, CPI = 17, DISP = 5.05, W = [2.1, 0.8, 0.95, 0.72, 0.8, 2.4, 2.66, 1.0, 0.9];   // proyecto, estado, fase, %plan, %ejec, razón, plan, responsable, fecha
         const lineas = (t, w) => String(t || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / ((w - 0.1) * CPI))), 0);
         const txtRazon = (p) => (faltaInforme(p) && !p.Causa_Desviacion ? "Sin registrar" : corta(razonTxt(p), 220));
         const txtPlan = (p) => (p.Plan_Accion ? corta(p.Plan_Accion, 260) : faltaInforme(p) ? "Sin registrar" : "—");
-        const altoFila = (p) => Math.max(2, lineas(p.Nombre, W[0]), lineas(txtRazon(p), W[4]), lineas(txtPlan(p), W[5]), lineas(p.Responsable_Plan, W[6])) * LH + 0.07;
+        const altoFila = (p) => Math.max(2, lineas(p.Nombre, W[0]), lineas(p.Fase, W[2]), lineas(txtRazon(p), W[5]), lineas(txtPlan(p), W[6]), lineas(p.Responsable_Plan, W[7])) * LH + 0.07;
         const altos = orden.map(altoFila), total = altos.reduce((a, b) => a + b, 0);
         // Páginas necesarias y reparto parejo de filas entre ellas (sin láminas medio vacías).
         const nPag = Math.max(1, Math.ceil(total / DISP)), meta = Math.min(DISP, total / nPag + Math.max(0, ...altos) * 0.5);
@@ -5924,12 +5926,13 @@ ${x.h}</section>`).join("")}
           const s = lamina(pags.length > 1 ? `Informe ejecutivo de proyectos (${k + 1}/${pags.length})` : "Informe ejecutivo de proyectos",
             `${lista.length} proyecto(s) activos o en pausa · ${nDesv} con desviación${nFalta ? ` · ${nFalta} sin explicar` : ""} · desviación = más de ${UMBRAL_DESV} pp por debajo del plan o semáforo amarillo/rojo`);
           if (!pag.length) return vacioTxt(s, "No hay proyectos activos o en pausa.");
-          const filas = [[cab("Nombre del proyecto"), cab("Estado", { align: "center" }), cab("% Planeado", { align: "center" }), cab("% Ejecutado", { align: "center" }), cab("Razón de desviación"), cab("Plan de acción"), cab("Responsable"), cab("Fecha de estado", { align: "center" })]];
+          const filas = [[cab("Nombre del proyecto"), cab("Estado", { align: "center" }), cab("Fase", { align: "center" }), cab("% Planeado", { align: "center" }), cab("% Ejecutado", { align: "center" }), cab("Razón de desviación"), cab("Plan de acción"), cab("Responsable"), cab("Fecha de estado", { align: "center" })]];
           pag.forEach((p, i) => {
             const d = desvDe(p), mal = d !== null && d < -UMBRAL_DESV, falta = faltaInforme(p), chico = { fontSize: FS };
             const colEst = { Activo: PPT.Verde, "En pausa": PPT.Amarillo }[p.Estado] || PPT.sec;
             filas.push([celda(p.Nombre, i, { bold: true, ...chico }),
               celda(p.Estado || "—", i, { align: "center", ...chico, bold: true, color: colEst === PPT.Amarillo ? "9A6700" : colEst }),
+              celda(p.Fase || "—", i, { align: "center", ...chico }),
               celda(numA(p.Avance_Planeado) !== null ? `${numA(p.Avance_Planeado)}%` : "—", i, { align: "center", ...chico }),
               celda(numA(p.Avance_Real) !== null ? `${numA(p.Avance_Real)}%${d !== null ? `\n(${d > 0 ? "+" : ""}${d} pp)` : ""}` : "—", i, { align: "center", ...chico, color: mal ? PPT.Rojo : PPT.texto, bold: mal }),
               celda(txtRazon(p), i, { ...chico, color: falta && !p.Causa_Desviacion ? PPT.Rojo : PPT.texto, italic: !p.Causa_Desviacion }),
@@ -5943,7 +5946,8 @@ ${x.h}</section>`).join("")}
       };
 
       // 4. Estado de los proyectos (tabla paginada)
-      const tablaProyectos = (lista, titulo, conPM) => {
+      const tablaProyectos = (lista0, titulo, conPM) => {
+        const lista = lista0.slice().sort((a, b) => (ordenEstado(a) - ordenEstado(b)) || (ordenFase(a) - ordenFase(b)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
         const pags = paginar(lista, 11);
         pags.forEach((pag, k) => {
           const s = lamina(pags.length > 1 ? `${titulo} (${k + 1}/${pags.length})` : titulo, `${lista.length} proyecto(s) activos o en pausa · semáforo y avance del último seguimiento`);
@@ -6380,8 +6384,11 @@ ${x.h}</section>`).join("")}
     return t.length ? t.join(": ") : exigeDesv(p) ? "" : "Sin desviación";
   };
   const desvTxt = (p) => { const d = desvDe(p); return d === null ? "—" : `${d > 0 ? "+" : ""}${d} pp`; };
+  // Orden por estado (Activo, En pausa… según la lista de Catálogos) y, dentro de cada estado, por fase.
+  const ordenEstado = (p) => { const L = S.cat.Estado || ["Activo", "En pausa"]; const i = L.indexOf(p.Estado); return i < 0 ? 99 : i; };
+  const ordenFase = (p) => { const L = S.cat.Fase || []; const i = L.indexOf(p.Fase); return i < 0 ? 99 : i; };
   const proyectosInforme = () => filtrados().filter((p) => CUENTAN(p))
-    .sort((a, b) => (faltaInforme(b) - faltaInforme(a)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
+    .sort((a, b) => (ordenEstado(a) - ordenEstado(b)) || (faltaInforme(b) - faltaInforme(a)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
 
   // % planeado y % ejecutado editables desde el informe: se guardan en el proyecto (se ven en toda la app) y actualizan la fecha de estado.
   const edAvance = (p, campo, puede) => ed({ puede, tabla: "Proyectos", idCol: "ID_Proyecto", id: p.ID_Proyecto, campo, valor: p[campo] ?? "", tipo: "number", min: 0, max: 100, requerido: true,
@@ -6454,6 +6461,7 @@ ${x.h}</section>`).join("")}
       const d = desvDe(p), falta = faltaInforme(p);
       return `<tr class="${falta ? "ie-fila-falta" : ""}" data-ir-proyecto="${esc(p.ID_Proyecto)}">
         <td><b>${esc(p.Nombre)}</b><div class="sub">${esc(nombreUsuario(p.PM))}${p.Semaforo ? ` · ${esc(p.Semaforo)}` : ""}</div></td>
+        <td>${chipEstadoP(p.Estado)}</td><td>${p.Fase ? chipFase(p.Fase) : `<span class="sub">—</span>`}</td>
         <td class="num"${edAvance(p, "Avance_Planeado", puede)}>${numA(p.Avance_Planeado) ?? "—"}${numA(p.Avance_Planeado) !== null ? "%" : ""}</td>
         <td class="num"${edAvance(p, "Avance_Real", puede)}>${numA(p.Avance_Real) ?? "—"}${numA(p.Avance_Real) !== null ? "%" : ""}<div class="sub ${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</div></td>
         <td${E("Causa_Desviacion", { tipo: "select", opciones: causas, cat: "Causa_Desviacion", vacio: "Sin desviación", etiqueta: "Razón de desviación" })}>${p.Causa_Desviacion ? `<b>${esc(p.Causa_Desviacion)}</b>` : falta ? `<span class="texto-rojo">Falta</span>` : `<span class="sub">Sin desviación</span>`}</td>
@@ -6470,13 +6478,13 @@ ${x.h}</section>`).join("")}
         <div class="kpi"><span class="kpi-t">Causa más frecuente</span><span class="kpi-v ie-kpi-txt">${Object.keys(porCausa).length ? esc(Object.entries(porCausa).sort((a, b) => b[1] - a[1])[0][0]) : "—"}</span><span class="kpi-d">${Object.keys(porCausa).length ? Object.entries(porCausa).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : "sin desviaciones registradas"}</span></div>
       </div>
       <div class="card"><div class="titulo-fila"><h2>Informe ejecutivo de proyectos</h2><span class="sub">Haz clic en una celda para editarla (también % planeado y % ejecutado): la fecha de estado se actualiza sola y el avance cambia en toda la app.</span></div>
-        ${ps.length ? `<div class="tabla-scroll"><table class="ie-tabla"><thead><tr><th>Proyecto</th><th>% Planeado</th><th>% Ejecutado</th><th>Razón de desviación</th><th>Detalle</th><th>Plan de acción</th><th>Responsable</th><th>Fecha de estado</th></tr></thead>
+        ${ps.length ? `<div class="tabla-scroll"><table class="ie-tabla"><thead><tr><th>Proyecto</th><th>Estado</th><th>Fase</th><th>% Planeado</th><th>% Ejecutado</th><th>Razón de desviación</th><th>Detalle</th><th>Plan de acción</th><th>Responsable</th><th>Fecha de estado</th></tr></thead>
           <tbody>${ps.map(fila).join("")}</tbody></table></div>` : vacio("No hay proyectos activos o en pausa con estos filtros.")}</div>`;
     enlazarFiltros();
     el.querySelectorAll("tr[data-ir-proyecto]").forEach((tr) => tr.addEventListener("click", (e) => { if (e.target.closest("td[data-ed]") || e.target.closest(".ed-caja")) return; ir("ficha", tr.dataset.irProyecto); }));
   }
   const colsInforme = [
-    { t: "ID", v: (p) => p.ID_Proyecto, ancho: 11 }, { t: "Nombre del proyecto", v: (p) => p.Nombre, ancho: 36 }, { t: "PM", v: (p) => nombreUsuario(p.PM), ancho: 22 },
+    { t: "ID", v: (p) => p.ID_Proyecto, ancho: 11 }, { t: "Nombre del proyecto", v: (p) => p.Nombre, ancho: 36 }, { t: "PM", v: (p) => nombreUsuario(p.PM), ancho: 22 }, { t: "Estado", v: (p) => p.Estado, ancho: 12 }, { t: "Fase", v: (p) => p.Fase, ancho: 16 },
     { t: "% Planeado", v: (p) => p.Avance_Planeado, tipo: "pct" }, { t: "% Ejecutado", v: (p) => p.Avance_Real, tipo: "pct" }, { t: "Desviación (pp)", v: (p) => desvDe(p) ?? "", tipo: "num" },
     { t: "Semáforo", v: (p) => p.Semaforo, ancho: 11, color: true },
     { t: "Razón de desviación", v: (p) => p.Causa_Desviacion || (exigeDesv(p) ? "" : "Sin desviación"), ancho: 18 }, { t: "Detalle de la desviación", v: (p) => p.Detalle_Desviacion, ancho: 44 },
