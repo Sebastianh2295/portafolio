@@ -5983,7 +5983,11 @@ ${x.h}</section>`).join("")}
         lista.forEach((p) => { const k = lc(p.PM || ""); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
         const orden = [...grupos.entries()].map(([k, l]) => [k ? nombreUsuario(l[0].PM) : "Sin PM asignado", l]).sort((a, b) => (a[0] === "Sin PM asignado") - (b[0] === "Sin PM asignado") || a[0].localeCompare(b[0], "es"));
         if (!orden.length) return laminasEjecutivo1([], "Todos");
-        orden.forEach(([pmN, l]) => laminasEjecutivo1(l, pmN));
+        // Por cada PM: su tablero (proyectos, avance, semáforo) y luego su tabla del informe ejecutivo.
+        orden.forEach(([pmN, l]) => {
+          if (orden.length > 1) resumen(l, metricas(l), `Resumen ejecutivo · ${corta(pmN, 40)}`, `Proyectos de ${pmN} activos o en pausa`);
+          laminasEjecutivo1(l, pmN);
+        });
       };
 
       // 4. Estado de los proyectos (tabla paginada)
