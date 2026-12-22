@@ -1525,7 +1525,7 @@ kbd { border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4
 .ie-cifras span { font-size: 12px; color: var(--texto2); }
 .ie-cifras b { font-size: 18px; }
 .ie-tabla td { vertical-align: top; }
-.ie-tabla td:nth-child(7), .ie-tabla td:nth-child(8) { min-width: 220px; white-space: pre-wrap; }
+.ie-tabla td:nth-child(13) { white-space: pre-wrap; }
 .ie-tabla td.num { text-align: center; white-space: nowrap; }
 .ie-tabla tr[data-ir-proyecto] { cursor: pointer; }
 .ie-fila-falta td:first-child { box-shadow: inset 4px 0 0 var(--rojo); }
@@ -1560,3 +1560,15 @@ kbd { border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4
 .dpm-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 11px; color: #fff; font-size: 12px; font-weight: 700; padding: 0 5px; }
 .dpm-nota { margin: 8px 0 0; }
 .dpm-av > span { white-space: nowrap; }
+
+/* ---------- v114: informe ejecutivo con estado del informe ---------- */
+.ie-est { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); white-space: nowrap; }
+.ie-det { font-size: 12px; color: var(--texto2); margin-top: 2px; white-space: pre-wrap; }
+.ie-tabla td.ie-solo-edit { color: var(--texto2); text-align: center; cursor: pointer; }
+.ie-tabla td:nth-child(11) { min-width: 200px; }
+.ie-tabla td:nth-child(13) { min-width: 240px; white-space: pre-wrap; }
+.kpis > div.kpi { display: flex; flex-direction: column; gap: 2px; }
+.ie-clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+.ie-tabla td:nth-child(11) { min-width: 240px; }
+.ie-tabla td:nth-child(13) { min-width: 280px; }
+.ie-tabla td.num { white-space: nowrap; }

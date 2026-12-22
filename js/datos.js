@@ -66,7 +66,7 @@
   const TABLAS = Object.keys(ESTRUCTURA);
   // Columnas agregadas en versiones posteriores: si faltan en el Excel, se crean al final de la tabla.
   const COLUMNAS_NUEVAS = {
-    Proyectos: ["URL_Repositorio", "URL_Documentos", "Proveedores", "Codigo_Almera", "Dedicacion_PM", "Fecha_Fin_Base", "Presupuesto_Base", "Fecha_Inicio_Base", "Valor", "Urgencia", "Riesgo_Prio", "Esfuerzo", "Alineacion", "Impacto_Paciente", "Cronograma_Origen", "Cronograma_Archivo", "Cronograma_Fecha", "Cronograma_Por", "Beneficio_Esperado", "Valor_FSFB", "Nivel_Valor", "Impacto_Valor", "Meta_Cumplimiento", "Tolerancia_Dias", "Fecha_Estado", "Causa_Desviacion", "Detalle_Desviacion", "Plan_Accion", "Responsable_Plan", "ID_Recurso_Plan"],
+    Proyectos: ["URL_Repositorio", "URL_Documentos", "Proveedores", "Codigo_Almera", "Dedicacion_PM", "Fecha_Fin_Base", "Presupuesto_Base", "Fecha_Inicio_Base", "Valor", "Urgencia", "Riesgo_Prio", "Esfuerzo", "Alineacion", "Impacto_Paciente", "Cronograma_Origen", "Cronograma_Archivo", "Cronograma_Fecha", "Cronograma_Por", "Beneficio_Esperado", "Valor_FSFB", "Nivel_Valor", "Impacto_Valor", "Meta_Cumplimiento", "Tolerancia_Dias", "Fecha_Estado", "Causa_Desviacion", "Detalle_Desviacion", "Plan_Accion", "Responsable_Plan", "ID_Recurso_Plan", "Tipo_Proyecto"],
     Stakeholders: ["Dedicacion", "ID_Recurso"],
     Riesgos: ["ID_Seguimiento", "Origen", "Fecha_Identificacion"],
     Seguimientos: ["Fecha_Acta", "URL_Acta", "Acta_Archivo", "Ejecutado", "Avance_Planeado", "Tipo_Sesion", "Nombre_Sesion", "Duracion_Min", "Preparacion_Min", "ID_Sesion"],
