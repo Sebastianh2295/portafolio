@@ -5958,14 +5958,14 @@ ${x.h}</section>`).join("")}
       const laminasEjecutivo1 = (lista, pmN) => {
         const orden = lista.slice().sort((a, b) => (ordenEstInf(a) - ordenEstInf(b)) || ((desvDe(a) ?? 0) - (desvDe(b) ?? 0)) || String(a.Nombre).localeCompare(String(b.Nombre), "es"));
         // Alto de cada fila estimado por líneas de texto, para llenar bien cada lámina.
-        // Columnas: proyecto, área, responsable/gestor, tipo, inicio, fin, % completado, % planeado, desviación, estado, razón, plan de mitigación.
-        const FS = 8, LH = 0.114, CPI = 20.5, DISP = 4.95, W = [1.45, 0.78, 0.9, 0.8, 0.78, 0.78, 0.76, 0.66, 0.72, 0.8, 1.74, 2.16];
+        // Columnas: proyecto, área, responsable/gestor, tipo, fase, inicio, fin, % completado, % planeado, desviación, estado, razón, plan de mitigación.
+        const FS = 8, LH = 0.114, CPI = 20.5, DISP = 4.95, W = [1.4, 0.72, 0.85, 0.75, 0.66, 0.74, 0.74, 0.8, 0.66, 0.72, 0.8, 1.53, 1.96];   // + fase después del tipo
         const lineas = (t, w) => String(t || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / ((w - 0.1) * CPI))), 0);
         // Texto completo (sin recortar); las listas «1. … 2. …» escritas en una sola línea se parten en renglones.
         const enLineas = (t) => String(t || "").replace(/\r/g, "").replace(/\s+(?=(?:[2-9]|1\d)[.)]\s)/g, "\n").replace(/\s+-\s+(?=[A-ZÁÉÍÓÚÑ])/g, "\n- ").replace(/\n{2,}/g, "\n").trim();
         const txtRazon = (p) => (faltaInforme(p) && !p.Causa_Desviacion ? "Sin registrar" : enLineas(razonTxt(p)));
         const txtPlan = (p) => (p.Plan_Accion ? enLineas(p.Plan_Accion) : faltaInforme(p) ? "Sin registrar" : "—");
-        const altoFila = (p) => Math.max(2, lineas(p.Nombre, W[0]), lineas(p.Cliente_Area, W[1]), lineas(nombreUsuario(p.PM), W[2]), lineas(p.Tipo_Proyecto, W[3]), lineas(estadoInforme(p), W[9]), lineas(txtRazon(p), W[10]), lineas(txtPlan(p), W[11])) * LH + 0.07;
+        const altoFila = (p) => Math.max(2, lineas(p.Nombre, W[0]), lineas(p.Cliente_Area, W[1]), lineas(nombreUsuario(p.PM), W[2]), lineas(p.Tipo_Proyecto, W[3]), lineas(p.Fase, W[4]), lineas(estadoInforme(p), W[10]), lineas(txtRazon(p), W[11]), lineas(txtPlan(p), W[12])) * LH + 0.07;
         const altos = orden.map(altoFila), total = altos.reduce((a, b) => a + b, 0);
         // Páginas necesarias y reparto parejo de filas entre ellas (sin láminas medio vacías).
         const nPag = Math.max(1, Math.ceil(total / DISP)), meta = Math.min(DISP, total / nPag + Math.max(0, ...altos) * 0.5);
@@ -5980,13 +5980,14 @@ ${x.h}</section>`).join("")}
             `${lista.length} proyecto(s): ${resumenEst || "—"}${nFalta ? ` · ${nFalta} atraso(s) sin explicar` : ""}${fechaEst ? ` · estado al ${fecha(fechaEst)}` : ""} · atraso = más de ${UMBRAL_DESV} pp bajo el plan`);
           if (!pag.length) return vacioTxt(s, "No hay proyectos en este alcance.");
           const c0 = { align: "center" };
-          const filas = [[cab("Nombre del proyecto"), cab("Área"), cab("Responsable / Gestor"), cab("Tipo de proyecto"), cab("Fecha\ninicio", c0), cab("Fecha\nfin", c0), cab("%\nCompletado", c0), cab("%\nPlaneado", c0), cab("Desviación", c0), cab("Estado", c0), cab("Razón de desviación"), cab("Plan de mitigación")]];
+          const filas = [[cab("Nombre del proyecto"), cab("Área"), cab("Responsable / Gestor"), cab("Tipo de proyecto"), cab("Fase", c0), cab("Fecha\ninicio", c0), cab("Fecha\nfin", c0), cab("%\nCompletado", c0), cab("%\nPlaneado", c0), cab("Desviación", c0), cab("Estado", c0), cab("Razón de desviación"), cab("Plan de mitigación")]];
           pag.forEach((p, i) => {
             const d = desvDe(p), est = estadoInforme(p), mal = est === "Atraso", falta = faltaInforme(p), chico = { fontSize: FS }, cerr = CERRADOS.includes(p.Estado);
             filas.push([celda(p.Nombre, i, { bold: true, ...chico }),
               celda(p.Cliente_Area || "—", i, chico),
               celda(nombreUsuario(p.PM) || "—", i, chico),
               celda(p.Tipo_Proyecto || "—", i, { ...chico, italic: !p.Tipo_Proyecto, color: p.Tipo_Proyecto ? PPT.texto : PPT.sec }),
+              celda(p.Fase || "—", i, { ...c0, ...chico }),
               celda(p.Fecha_Inicio ? fecha(p.Fecha_Inicio) : "—", i, { ...c0, ...chico }),
               celda(p.Fecha_Fin_Plan ? fecha(p.Fecha_Fin_Plan) : "—", i, { ...c0, ...chico }),
               celda(pctTxt(p.Avance_Real), i, { ...c0, ...chico, bold: true }),
@@ -6576,6 +6577,7 @@ ${x.h}</section>`).join("")}
         <td${EP("Cliente_Area", { tipo: "select", opciones: areas, cat: "Cliente_Area", vacio: "—", etiqueta: "Área" })}>${esc(p.Cliente_Area || "") || `<span class="sub">—</span>`}</td>
         <td>${esc(nombreUsuario(p.PM) || "—")}</td>
         <td${EP("Tipo_Proyecto", { tipo: "select", opciones: tipos, cat: "Tipo_Proyecto", vacio: "—", etiqueta: "Tipo de proyecto" })}>${esc(p.Tipo_Proyecto || "") || `<span class="sub">Sin tipo</span>`}</td>
+        <td>${p.Fase ? chipFase(p.Fase) : `<span class="sub">—</span>`}</td>
         <td class="num"${EP("Fecha_Inicio", { tipo: "date", etiqueta: "Fecha inicio", validar: (v) => (v && p.Fecha_Fin_Plan && v > String(p.Fecha_Fin_Plan).slice(0, 10) ? "El inicio no puede ser posterior al fin." : "") })}>${p.Fecha_Inicio ? fecha(p.Fecha_Inicio) : "—"}</td>
         <td class="num"${EP("Fecha_Fin_Plan", { tipo: "date", requerido: true, antes: antesFin, etiqueta: "Fecha fin", validar: (v) => (p.Fecha_Inicio && v < String(p.Fecha_Inicio).slice(0, 10) ? "El fin no puede ser anterior al inicio." : "") })}>${p.Fecha_Fin_Plan ? fecha(p.Fecha_Fin_Plan) : "—"}</td>
         <td class="num"${edAvance(p, "Avance_Real", puede)}><b>${pctTxt(p.Avance_Real)}</b></td>
@@ -6594,7 +6596,7 @@ ${x.h}</section>`).join("")}
         <div class="kpi"><span class="kpi-t">Causa más frecuente</span><span class="kpi-v ie-kpi-txt">${Object.keys(porCausa).length ? esc(Object.entries(porCausa).sort((a, b) => b[1] - a[1])[0][0]) : "—"}</span><span class="kpi-d">${Object.keys(porCausa).length ? Object.entries(porCausa).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : "sin desviaciones registradas"}</span></div>
       </div>
       <div class="card"><div class="titulo-fila"><h2>Informe ejecutivo de proyectos</h2><span class="sub">Haz clic en una celda para editarla (también % planeado y % ejecutado): la fecha de estado se actualiza sola y el avance cambia en toda la app.</span></div>
-        ${ps.length ? `<div class="tabla-scroll"><table class="ie-tabla"><thead><tr><th>Nombre del proyecto</th><th>Área</th><th>Responsable / Gestor</th><th>Tipo de proyecto</th><th>Fecha inicio</th><th>Fecha fin</th><th>% Completado</th><th>% Planeado</th><th>Desviación</th><th>Estado</th><th>Razón de desviación</th><th title="Detalle">✎</th><th>Plan de mitigación</th></tr></thead>
+        ${ps.length ? `<div class="tabla-scroll"><table class="ie-tabla"><thead><tr><th>Nombre del proyecto</th><th>Área</th><th>Responsable / Gestor</th><th>Tipo de proyecto</th><th>Fase</th><th>Fecha inicio</th><th>Fecha fin</th><th>% Completado</th><th>% Planeado</th><th>Desviación</th><th>Estado</th><th>Razón de desviación</th><th title="Detalle">✎</th><th>Plan de mitigación</th></tr></thead>
           <tbody>${(() => {
             // Dividido por PM: un encabezado por cada PM con sus proyectos debajo.
             let html = "", pmAct = null;
@@ -6603,7 +6605,7 @@ ${x.h}</section>`).join("")}
               if (k !== pmAct) {
                 pmAct = k;
                 const del = ps.filter((x) => lc(x.PM || "") === k), nd = del.filter(exigeDesv).length, nf = del.filter(faltaInforme).length;
-                html += `<tr class="grupo ie-grupo"><td colspan="13"><b>${esc(k ? nombreUsuario(p.PM) : "Sin PM asignado")}</b> <span class="sub">· ${del.length} proyecto(s) · ${nd} en atraso${nf ? ` · <span class="texto-rojo">${nf} sin explicar</span>` : ""}</span></td></tr>`;
+                html += `<tr class="grupo ie-grupo"><td colspan="14"><b>${esc(k ? nombreUsuario(p.PM) : "Sin PM asignado")}</b> <span class="sub">· ${del.length} proyecto(s) · ${nd} en atraso${nf ? ` · <span class="texto-rojo">${nf} sin explicar</span>` : ""}</span></td></tr>`;
               }
               html += fila(p, i);
             });
@@ -6645,7 +6647,7 @@ ${x.h}</section>`).join("")}
   }
   const colsInforme = [
     { t: "Nombre del proyecto", v: (p) => p.Nombre, ancho: 36 }, { t: "Área", v: (p) => p.Cliente_Area, ancho: 18 }, { t: "Responsable / Gestor del proyecto", v: (p) => nombreUsuario(p.PM), ancho: 24 },
-    { t: "Tipo de proyecto", v: (p) => p.Tipo_Proyecto, ancho: 20 }, { t: "Fecha inicio", v: (p) => p.Fecha_Inicio, tipo: "fecha" }, { t: "Fecha fin", v: (p) => p.Fecha_Fin_Plan, tipo: "fecha" },
+    { t: "Tipo de proyecto", v: (p) => p.Tipo_Proyecto, ancho: 20 }, { t: "Fase", v: (p) => p.Fase, ancho: 16 }, { t: "Fecha inicio", v: (p) => p.Fecha_Inicio, tipo: "fecha" }, { t: "Fecha fin", v: (p) => p.Fecha_Fin_Plan, tipo: "fecha" },
     { t: "% Completado", v: (p) => (numA(p.Avance_Real) === null ? "" : r1(p.Avance_Real)), tipo: "pct" }, { t: "% Planeado", v: (p) => (numA(p.Avance_Planeado) === null ? "" : r1(p.Avance_Planeado)), tipo: "pct" },
     { t: "Desviación (pp)", v: (p) => desvDe(p) ?? "", tipo: "num" }, { t: "Estado", v: (p) => estadoInforme(p), ancho: 20, color: true },
     { t: "Razón de desviación", v: (p) => [p.Causa_Desviacion, p.Detalle_Desviacion].filter(Boolean).join(": ") || (exigeDesv(p) ? "" : CERRADOS.includes(p.Estado) ? "" : "Sin desviación"), ancho: 50 },
