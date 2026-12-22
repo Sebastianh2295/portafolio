@@ -6243,6 +6243,7 @@ ${x.h}</section>`).join("")}
     Vencido: "FFC7CE", "Por vencer": "FFEB9C", Cerrado: "C6EFCE", Cumplido: "C6EFCE", "En curso": "DDEBF7", Pendiente: "F2F2F2",
     Sobreasignado: "FFC7CE", "Al límite": "FFEB9C", Disponible: "C6EFCE", Aprobado: "C6EFCE", Rechazado: "FFC7CE", Solicitado: "FFEB9C",
     Materializado: "FFC7CE", "En seguimiento": "DDEBF7", Abierto: "FFEB9C", Resuelto: "C6EFCE", Atrasado: "FFC7CE",
+    Atraso: "FFC7CE", "Según lo programado": "C6EFCE", "En pausa": "FFEB9C", Cancelado: "E7E6E6",
   };
   const aFechaX = (v) => { const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0))) : v || ""; };
   /* hojas: [{ nombre, columnas: [{ t, v: (fila) => valor, tipo?: "fecha"|"fechahora"|"cop"|"pct"|"num"|"texto", ancho?, color?: true }], filas }] */
@@ -6268,7 +6269,7 @@ ${x.h}</section>`).join("")}
           if (c.tipo === "fecha" || c.tipo === "fechahora") return aFechaX(v);
           if (c.tipo === "cop" || c.tipo === "num") return v === "" ? "" : Number(v) || 0;
           if (c.tipo === "pct") return v === "" ? "" : (Number(v) || 0) / 100;
-          return String(v);
+          return typeof v === "number" ? v : String(v);
         })));
         const cab = ws.getRow(1);
         cab.height = 22;
@@ -6611,11 +6612,42 @@ ${x.h}</section>`).join("")}
     enlazarFiltros();
     el.querySelectorAll("tr[data-ir-proyecto]").forEach((tr) => tr.addEventListener("click", (e) => { if (e.target.closest("[data-ed]") || e.target.closest(".ed-caja")) return; ir("ficha", tr.dataset.irProyecto); }));
   }
+  // Indicadores del informe ejecutivo para el Excel: los de la pantalla, el conteo por estado y por causa, y el resumen por PM.
+  function hojasIndicadoresInforme(ps) {
+    const prom = (l, k) => { const v = l.map((p) => numA(p[k])).filter((x) => x !== null && !Number.isNaN(x)); return v.length ? r1(v.reduce((a, b) => a + b, 0) / v.length) : ""; };
+    const atr = ps.filter(exigeDesv), falta = ps.filter(faltaInforme), act = ps.filter((p) => p.Estado === "Activo");
+    const causas = {}; atr.filter((p) => p.Causa_Desviacion).forEach((p) => { causas[p.Causa_Desviacion] = (causas[p.Causa_Desviacion] || 0) + 1; });
+    const causaTop = Object.entries(causas).sort((a, b) => b[1] - a[1]);
+    const ind = [
+      { i: "Proyectos en el informe", v: ps.length, d: "Con los filtros aplicados (activos, en pausa, cerrados y cancelados)" },
+      ...ORDEN_EST_INF.map((e) => ({ i: `  ${e}`, v: ps.filter((p) => estadoInforme(p) === e).length, d: e === "Atraso" ? `Más de ${UMBRAL_DESV} pp por debajo del plan o semáforo amarillo/rojo` : "" })),
+      { i: "Desviaciones sin explicar", v: falta.length, d: falta.length ? falta.map((p) => p.Nombre).join(" · ") : "Ninguna: todos los atrasos tienen razón y plan de mitigación" },
+      { i: "Causa más frecuente", v: causaTop.length ? causaTop[0][1] : 0, d: causaTop.length ? causaTop[0][0] : "Sin desviaciones registradas" },
+      ...causaTop.map(([c, n]) => ({ i: `  Causa: ${c}`, v: n, d: "" })),
+      { i: "% Completado promedio (activos)", v: prom(act, "Avance_Real") === "" ? "—" : `${n1(prom(act, "Avance_Real"))}%`, d: "Promedio del avance real de los proyectos activos" },
+      { i: "% Planeado promedio (activos)", v: prom(act, "Avance_Planeado") === "" ? "—" : `${n1(prom(act, "Avance_Planeado"))}%`, d: "Promedio del avance planeado de los proyectos activos" },
+      { i: "Desviación promedio (activos)", v: act.length && prom(act, "Avance_Real") !== "" ? `${n1(r1(prom(act, "Avance_Real") - prom(act, "Avance_Planeado")))} pp` : "—", d: "Completado menos planeado, en puntos porcentuales" },
+    ];
+    const grupos = new Map(); ps.forEach((p) => { const k = lc(p.PM || ""); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+    const porPM = [...grupos.entries()].map(([k, l]) => { const a = l.filter((p) => p.Estado === "Activo"); return { pm: k ? nombreUsuario(l[0].PM) : "Sin PM asignado", l, a }; })
+      .sort((x, y) => x.pm.localeCompare(y.pm, "es"));
+    const cuenta = (l, e) => l.filter((p) => estadoInforme(p) === e).length;
+    return [
+      { nombre: "Indicadores", columnas: [{ t: "Indicador", v: (x) => x.i, ancho: 38 }, { t: "Valor", v: (x) => x.v, ancho: 14 }, { t: "Detalle", v: (x) => x.d, ancho: 70 }], filas: ind },
+      { nombre: "Por PM", columnas: [
+        { t: "Responsable / Gestor", v: (x) => x.pm, ancho: 28 }, { t: "Proyectos", v: (x) => x.l.length, tipo: "num" },
+        ...ORDEN_EST_INF.map((e) => ({ t: e, v: (x) => cuenta(x.l, e), tipo: "num" })),
+        { t: "Sin explicar", v: (x) => x.l.filter(faltaInforme).length, tipo: "num" },
+        { t: "% Completado prom. (activos)", v: (x) => prom(x.a, "Avance_Real"), tipo: "pct" }, { t: "% Planeado prom. (activos)", v: (x) => prom(x.a, "Avance_Planeado"), tipo: "pct" },
+        { t: "Desviación prom. (pp)", v: (x) => (x.a.length && prom(x.a, "Avance_Real") !== "" ? r1(prom(x.a, "Avance_Real") - prom(x.a, "Avance_Planeado")) : ""), tipo: "num" },
+      ], filas: porPM },
+    ];
+  }
   const colsInforme = [
     { t: "Nombre del proyecto", v: (p) => p.Nombre, ancho: 36 }, { t: "Área", v: (p) => p.Cliente_Area, ancho: 18 }, { t: "Responsable / Gestor del proyecto", v: (p) => nombreUsuario(p.PM), ancho: 24 },
     { t: "Tipo de proyecto", v: (p) => p.Tipo_Proyecto, ancho: 20 }, { t: "Fecha inicio", v: (p) => p.Fecha_Inicio, tipo: "fecha" }, { t: "Fecha fin", v: (p) => p.Fecha_Fin_Plan, tipo: "fecha" },
     { t: "% Completado", v: (p) => (numA(p.Avance_Real) === null ? "" : r1(p.Avance_Real)), tipo: "pct" }, { t: "% Planeado", v: (p) => (numA(p.Avance_Planeado) === null ? "" : r1(p.Avance_Planeado)), tipo: "pct" },
-    { t: "Desviación (pp)", v: (p) => desvDe(p) ?? "", tipo: "num" }, { t: "Estado", v: (p) => estadoInforme(p), ancho: 20 },
+    { t: "Desviación (pp)", v: (p) => desvDe(p) ?? "", tipo: "num" }, { t: "Estado", v: (p) => estadoInforme(p), ancho: 20, color: true },
     { t: "Razón de desviación", v: (p) => [p.Causa_Desviacion, p.Detalle_Desviacion].filter(Boolean).join(": ") || (exigeDesv(p) ? "" : CERRADOS.includes(p.Estado) ? "" : "Sin desviación"), ancho: 50 },
     { t: "Plan de mitigación", v: (p) => p.Plan_Accion, ancho: 50 }, { t: "Fecha de estado", v: (p) => p.Fecha_Estado, tipo: "fecha" }, { t: "ID", v: (p) => p.ID_Proyecto, ancho: 11 },
   ];
@@ -6666,7 +6698,7 @@ ${x.h}</section>`).join("")}
   ];
   // Qué exporta cada pantalla.
   const EXPORTADORES = {
-    informe: () => exportarExcel("Informe ejecutivo de proyectos", [{ nombre: "Informe ejecutivo", columnas: colsInforme, filas: proyectosInforme() }], filtrosGenerales()),
+    informe: () => { const ps = proyectosInforme(); return exportarExcel("Informe ejecutivo de proyectos", [...hojasIndicadoresInforme(ps), { nombre: "Informe ejecutivo", columnas: colsInforme, filas: ps }], filtrosGenerales()); },
     misemana: () => exportarMiSemana(),
     sugerencias: () => exportarExcel("Sugerencias de mejora", [{ nombre: "Sugerencias", columnas: [
       { t: "ID", v: (x) => x.ID_Sugerencia, ancho: 11 }, { t: "Fecha", v: (x) => String(x.Fecha_Hora).slice(0, 10), tipo: "fecha" }, { t: "Sugerida por", v: (x) => nombreUsuario(x.Usuario) },
