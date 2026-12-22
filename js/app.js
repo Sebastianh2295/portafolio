@@ -6474,28 +6474,49 @@ ${x.h}</section>`).join("")}
   function formInformeEjecutivo(p) {
     const exige = exigeDesv(p), d = desvDe(p);
     const causas = S.cat.Causa_Desviacion || CATALOGOS_BASE.Causa_Desviacion;
+    const puedeP = R.puedeEditar(S.usuario, p, "editarProyecto"), lb = lineaBase(p).tiene;
+    const d10 = (v) => String(v || "").slice(0, 10);
     modal(`Informe ejecutivo · ${p.Nombre}`, [
       { html: `<div class="ie-cifras"><div><span>% Planeado</span><b>${pctTxt(p.Avance_Planeado)}</b></div><div><span>% Ejecutado</span><b>${pctTxt(p.Avance_Real)}</b></div><div><span>Desviación</span><b class="${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</b></div><div><span>Semáforo</span><b>${p.Semaforo ? chipSemaforo(p.Semaforo) : "—"}</b></div></div>
         <p class="sub">${exige ? "El proyecto está en atraso: la razón de desviación y el plan de mitigación son obligatorios." : "El proyecto va en línea con el plan: puedes dejar estos campos vacíos y en el informe saldrá «Sin desviación»."} Los porcentajes vienen del último seguimiento o del cronograma; si los cambias aquí, se actualizan en todo el portafolio.</p>` },
       { k: "Avance_Planeado", label: "% Planeado", tipo: "number", min: 0, max: 100, ayuda: "Lo que debería llevar el proyecto a la fecha de estado." },
       { k: "Avance_Real", label: "% Ejecutado", tipo: "number", min: 0, max: 100, ayuda: "Avance real del proyecto. Se actualiza en toda la app." },
       { k: "Fecha_Estado", label: "Fecha de estado", tipo: "date", def: R.hoyISO(), ayuda: "Fecha a la que corresponde esta información en el informe." },
+      ...(puedeP ? [
+        { k: "Fecha_Inicio", label: "Fecha inicio", tipo: "date", ayuda: "Inicio del proyecto. Se actualiza en toda la app." },
+        { k: "Fecha_Fin_Plan", label: "Fecha fin", tipo: "date", ayuda: lb ? "El proyecto tiene línea base: si la mueves, al guardar se abre el control de cambios de tiempo." : "Fin planeado del proyecto. Se actualiza en toda la app." },
+        { k: "Tipo_Proyecto", label: "Tipo de proyecto", tipo: "select", opciones: S.cat.Tipo_Proyecto || CATALOGOS_BASE.Tipo_Proyecto, cat: "Tipo_Proyecto", textoVacio: "Sin tipo" },
+      ] : []),
       { k: "Causa_Desviacion", label: "Razón de desviación (causa)", tipo: "select", opciones: causas, cat: "Causa_Desviacion", textoVacio: exige ? "Seleccione…" : "Sin desviación" },
       { k: "Detalle_Desviacion", label: "Detalle de la desviación", tipo: "textarea", placeholder: "Qué pasó y cómo afecta las fechas. Ej.: el proveedor no ha entregado el ambiente de pruebas" },
       { k: "Plan_Accion", label: "Plan de mitigación", tipo: "textarea", placeholder: "Qué se va a hacer para recuperar el plan. Ej.: escalar con el gerente del proveedor y re-secuenciar las pruebas" },
       { k: "Responsable_Plan", label: "Responsable del plan de mitigación (opcional)", recurso: true, placeholder: "Busca en Recursos" },
-    ], { Avance_Planeado: numA(p.Avance_Planeado) ?? "", Avance_Real: numA(p.Avance_Real) ?? "", Fecha_Estado: String(p.Fecha_Estado || "").slice(0, 10) || R.hoyISO(), Causa_Desviacion: p.Causa_Desviacion || "", Detalle_Desviacion: p.Detalle_Desviacion || "", Plan_Accion: p.Plan_Accion || "", Responsable_Plan: p.Responsable_Plan || "" },
+    ], { Fecha_Inicio: d10(p.Fecha_Inicio), Fecha_Fin_Plan: d10(p.Fecha_Fin_Plan), Tipo_Proyecto: p.Tipo_Proyecto || "", Avance_Planeado: numA(p.Avance_Planeado) ?? "", Avance_Real: numA(p.Avance_Real) ?? "", Fecha_Estado: String(p.Fecha_Estado || "").slice(0, 10) || R.hoyISO(), Causa_Desviacion: p.Causa_Desviacion || "", Detalle_Desviacion: p.Detalle_Desviacion || "", Plan_Accion: p.Plan_Accion || "", Responsable_Plan: p.Responsable_Plan || "" },
     async (fd) => {
       const r = fd.Responsable_Plan ? recursoPor({ nombre: fd.Responsable_Plan }) : null;
       await guardar(async () => {
         const av = {};
         ["Avance_Planeado", "Avance_Real"].forEach((k) => { if (fd[k] !== "" && fd[k] !== undefined && String(fd[k]) !== String(p[k] ?? "")) av[k] = Number(fd[k]); });
+        // Fechas y tipo: solo se escriben si cambiaron (y solo si puedes editar el proyecto).
+        if (puedeP) {
+          if (fd.Fecha_Inicio && fd.Fecha_Inicio !== d10(p.Fecha_Inicio)) av.Fecha_Inicio = fd.Fecha_Inicio;
+          if (fd.Fecha_Fin_Plan && fd.Fecha_Fin_Plan !== d10(p.Fecha_Fin_Plan) && !lb) av.Fecha_Fin_Plan = fd.Fecha_Fin_Plan;
+          if ((fd.Tipo_Proyecto || "") !== (p.Tipo_Proyecto || "")) av.Tipo_Proyecto = fd.Tipo_Proyecto || "";
+          if (Object.keys(av).some((k) => k.startsWith("Fecha_") || k === "Tipo_Proyecto")) Object.assign(av, sello());
+        }
         await S.api.actualizarPorId("Proyectos", "ID_Proyecto", p.ID_Proyecto, { ...av, Fecha_Estado: fd.Fecha_Estado || R.hoyISO(), Causa_Desviacion: fd.Causa_Desviacion || "",
           Detalle_Desviacion: fd.Detalle_Desviacion || "", Plan_Accion: fd.Plan_Accion || "", Responsable_Plan: r ? r.Nombre : (fd.Responsable_Plan || ""), ID_Recurso_Plan: r ? r.ID_Recurso : "" });
       }, "Informe ejecutivo actualizado");
+      // Con línea base, mover el fin se tramita como control de cambios (no se cambia directo).
+      if (puedeP && lb && fd.Fecha_Fin_Plan && fd.Fecha_Fin_Plan !== d10(p.Fecha_Fin_Plan)) {
+        const pa = proyecto(p.ID_Proyecto) || p;
+        abrirCambioDesde(pa, "Tiempo", `Mover el fin planeado del ${fecha(p.Fecha_Fin_Plan)} al ${fecha(fd.Fecha_Fin_Plan)}.`);
+        toast("El proyecto tiene línea base: registra el control de cambios para mover la fecha fin.");
+      }
     },
     (fd) => {
       if (fd.Fecha_Estado && !/^\d{4}-\d{2}-\d{2}$/.test(fd.Fecha_Estado)) return "Fecha de estado no válida.";
+      if (fd.Fecha_Inicio && fd.Fecha_Fin_Plan && fd.Fecha_Inicio > fd.Fecha_Fin_Plan) return "La fecha inicio no puede ser posterior a la fecha fin.";
       for (const [k, t] of [["Avance_Planeado", "% Planeado"], ["Avance_Real", "% Ejecutado"]]) { if (fd[k] !== "" && (Number.isNaN(Number(fd[k])) || Number(fd[k]) < 0 || Number(fd[k]) > 100)) return `${t} debe estar entre 0 y 100.`; }
       // Con los porcentajes que quedan en el formulario: ¿el proyecto queda desviado?
       const exige2 = exigeDesv({ ...p, Avance_Planeado: fd.Avance_Planeado === "" ? p.Avance_Planeado : fd.Avance_Planeado, Avance_Real: fd.Avance_Real === "" ? p.Avance_Real : fd.Avance_Real });
@@ -6521,6 +6542,9 @@ ${x.h}</section>`).join("")}
         <div><span class="dato-k">% Planeado</span><b class="ie-ed"${edAvance(p, "Avance_Planeado", puede)}>${pctTxt(p.Avance_Planeado)}</b></div>
         <div><span class="dato-k">% Ejecutado</span><b class="ie-ed"${edAvance(p, "Avance_Real", puede)}>${pctTxt(p.Avance_Real)}</b></div>
         <div><span class="dato-k">Desviación</span><b class="${desvDe(p) !== null && desvDe(p) < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</b></div>
+        <div><span class="dato-k">Fecha inicio</span><div>${p.Fecha_Inicio ? fecha(p.Fecha_Inicio) : "—"}</div></div>
+        <div><span class="dato-k">Fecha fin</span><div>${p.Fecha_Fin_Plan ? fecha(p.Fecha_Fin_Plan) : "—"}</div></div>
+        <div><span class="dato-k">Tipo de proyecto</span><div>${esc(p.Tipo_Proyecto || "") || `<span class="sub">Sin tipo</span>`}</div></div>
         <div class="ie-ancho"><span class="dato-k">Razón de desviación</span><div>${esc(razonTxt(p)) || `<span class="sub">Sin registrar</span>`}</div></div>
         <div class="ie-ancho"><span class="dato-k">Plan de mitigación</span><div>${esc(p.Plan_Accion || "") || `<span class="sub">${exigeDesv(p) ? "Sin registrar" : "—"}</span>`}</div></div>
         <div><span class="dato-k">Responsable</span><div>${p.Responsable_Plan ? persona(p.Responsable_Plan) : `<span class="sub">${exigeDesv(p) ? "Sin registrar" : "—"}</span>`}</div></div>
