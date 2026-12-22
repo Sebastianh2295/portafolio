@@ -6032,7 +6032,7 @@ ${x.h}</section>`).join("")}
           tabla(s, filas, conPM ? [2.95, 1.75, 1.2, 0.95, 1.0, 1.25, 1.03, 1.1, 1.1] : [3.95, 1.45, 1.0, 1.05, 1.4, 1.1, 1.18, 1.2]);
         });
       };
-      if (incluir.has("ejecutivo")) laminasEjecutivo(alcance.filter((p) => enInforme(p) || pids.has(p.ID_Proyecto)));
+      if (incluir.has("ejecutivo")) laminasEjecutivo(alcance.filter((p) => CUENTAN(p)));   // en el PPT solo activos y en pausa (sin cerrados ni cancelados)
       if (incluir.has("proyectos")) tablaProyectos(ps, "Estado de los proyectos", !pm);
       if (incluir.has("gantt")) ganttPortafolio();
       if (incluir.has("valor")) valorPortafolio();
