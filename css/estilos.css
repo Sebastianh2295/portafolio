@@ -1572,3 +1572,4 @@ kbd { border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4
 .ie-tabla td:nth-child(11) { min-width: 240px; }
 .ie-tabla td:nth-child(13) { min-width: 280px; }
 .ie-tabla td.num { white-space: nowrap; }
+.ie-fe[data-ed] { cursor: pointer; border-bottom: 1px dashed var(--linea); }

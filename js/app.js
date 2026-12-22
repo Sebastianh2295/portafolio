@@ -6538,14 +6538,21 @@ ${x.h}</section>`).join("")}
       const puede = R.puedeEditar(S.usuario, p, "editarProyecto") || R.puedeEditar(S.usuario, p, "seguimiento");
       const puedeP = R.puedeEditar(S.usuario, p, "editarProyecto");
       const E = (campo, cfg) => ed({ puede, tabla: "Proyectos", idCol: "ID_Proyecto", id: p.ID_Proyecto, campo, valor: p[campo] ?? "", extra: campo === "Fecha_Estado" ? undefined : () => ({ Fecha_Estado: hoy }), ...cfg });
-      const EP = (campo, cfg) => ed({ puede: puedeP, tabla: "Proyectos", idCol: "ID_Proyecto", id: p.ID_Proyecto, campo, valor: p[campo] ?? "", ...cfg });
+      const EP = (campo, cfg) => ed({ puede: puedeP, tabla: "Proyectos", idCol: "ID_Proyecto", id: p.ID_Proyecto, campo, valor: p[campo] ?? "", extra: () => sello(), ...cfg });
+      // Fechas: solo cambia la celda editada. Si el proyecto tiene línea base, mover el fin se registra como control de cambios (como en la tabla de Proyectos).
+      const antesFin = () => {
+        if (!lineaBase(p).tiene) return true;
+        confirmar("Fecha comprometida en línea base", `«${p.Nombre}» tiene línea base: mover el fin planeado se registra como control de cambios (tiempo) para no perder la trazabilidad.`, "Registrar control de cambios", () => { cerrarModal(); formCambio(p); }, "primario");
+        return false;
+      };
       const d = desvDe(p), falta = faltaInforme(p), est = estadoInforme(p), cerr = CERRADOS.includes(p.Estado);
       return `<tr class="${falta ? "ie-fila-falta" : ""}" data-ir-proyecto="${esc(p.ID_Proyecto)}">
-        <td><b>${esc(p.Nombre)}</b>${p.Fecha_Estado ? `<div class="sub">Estado al ${fecha(p.Fecha_Estado)}</div>` : ""}</td>
+        <td><b>${esc(p.Nombre)}</b><div class="sub">Estado al <span class="ie-fe"${E("Fecha_Estado", { tipo: "date", etiqueta: "Fecha de estado" })}>${p.Fecha_Estado ? fecha(p.Fecha_Estado) : "—"}</span></div></td>
         <td${EP("Cliente_Area", { tipo: "select", opciones: areas, cat: "Cliente_Area", vacio: "—", etiqueta: "Área" })}>${esc(p.Cliente_Area || "") || `<span class="sub">—</span>`}</td>
         <td>${esc(nombreUsuario(p.PM) || "—")}</td>
         <td${EP("Tipo_Proyecto", { tipo: "select", opciones: tipos, cat: "Tipo_Proyecto", vacio: "—", etiqueta: "Tipo de proyecto" })}>${esc(p.Tipo_Proyecto || "") || `<span class="sub">Sin tipo</span>`}</td>
-        <td class="num">${p.Fecha_Inicio ? fecha(p.Fecha_Inicio) : "—"}</td><td class="num">${p.Fecha_Fin_Plan ? fecha(p.Fecha_Fin_Plan) : "—"}</td>
+        <td class="num"${EP("Fecha_Inicio", { tipo: "date", etiqueta: "Fecha inicio", validar: (v) => (v && p.Fecha_Fin_Plan && v > String(p.Fecha_Fin_Plan).slice(0, 10) ? "El inicio no puede ser posterior al fin." : "") })}>${p.Fecha_Inicio ? fecha(p.Fecha_Inicio) : "—"}</td>
+        <td class="num"${EP("Fecha_Fin_Plan", { tipo: "date", requerido: true, antes: antesFin, etiqueta: "Fecha fin", validar: (v) => (p.Fecha_Inicio && v < String(p.Fecha_Inicio).slice(0, 10) ? "El fin no puede ser anterior al inicio." : "") })}>${p.Fecha_Fin_Plan ? fecha(p.Fecha_Fin_Plan) : "—"}</td>
         <td class="num"${edAvance(p, "Avance_Real", puede)}><b>${pctTxt(p.Avance_Real)}</b></td>
         <td class="num"${edAvance(p, "Avance_Planeado", puede)}>${pctTxt(p.Avance_Planeado)}</td>
         <td class="num ${d !== null && d < -UMBRAL_DESV ? "texto-rojo" : ""}">${desvTxt(p)}</td>
@@ -6578,7 +6585,7 @@ ${x.h}</section>`).join("")}
             return html;
           })()}</tbody></table></div>` : vacio("No hay proyectos con estos filtros.")}</div>`;
     enlazarFiltros();
-    el.querySelectorAll("tr[data-ir-proyecto]").forEach((tr) => tr.addEventListener("click", (e) => { if (e.target.closest("td[data-ed]") || e.target.closest(".ed-caja")) return; ir("ficha", tr.dataset.irProyecto); }));
+    el.querySelectorAll("tr[data-ir-proyecto]").forEach((tr) => tr.addEventListener("click", (e) => { if (e.target.closest("[data-ed]") || e.target.closest(".ed-caja")) return; ir("ficha", tr.dataset.irProyecto); }));
   }
   const colsInforme = [
     { t: "Nombre del proyecto", v: (p) => p.Nombre, ancho: 36 }, { t: "Área", v: (p) => p.Cliente_Area, ancho: 18 }, { t: "Responsable / Gestor del proyecto", v: (p) => nombreUsuario(p.PM), ancho: 24 },
