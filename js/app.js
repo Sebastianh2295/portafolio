@@ -34,7 +34,7 @@
   // Ayuda corta de cada pantalla: para qué sirve y cómo se usa.
   const AYUDAS = {
     informe: ["Informe ejecutivo de proyectos: área, responsable, tipo, fechas, % completado, % planeado, desviación, estado (Según lo programado, Atraso, En pausa, Cerrado, Cancelado), razón de desviación y plan de mitigación.",
-      "Si un proyecto va más de 5 puntos por debajo del plan o está en amarillo/rojo queda en «Atraso» y debe tener razón de desviación y plan de mitigación (sale «Falta» en rojo).",
+      "Si un proyecto va más de 5 puntos por debajo del plan queda en «Atraso» y debe tener razón de desviación y plan de mitigación (sale «Falta» en rojo).",
       "Haz clic en una celda para editarla; la fecha de estado se actualiza sola. También se diligencia en la ficha del proyecto, pestaña Resumen. Sale en el Informe PPT y en Excel."],
     dashboard: ["Estado del portafolio de un vistazo: salud, avance, presupuesto y distribución de los proyectos.",
       "Usa los filtros de arriba para ver un PM, un proyecto, un estado o una metodología. Con «💾 Guardar filtro» los dejas listos para la próxima vez.",
@@ -5977,7 +5977,7 @@ ${x.h}</section>`).join("")}
         const fechaEst = lista.map((p) => String(p.Fecha_Estado || "").slice(0, 10)).filter(Boolean).sort().pop();
         pags.forEach((pag, k) => {
           const s = lamina(`Informe ejecutivo · ${corta(pmN, 40)}${pags.length > 1 ? ` (${k + 1}/${pags.length})` : ""}`,
-            `${lista.length} proyecto(s): ${resumenEst || "—"}${nFalta ? ` · ${nFalta} atraso(s) sin explicar` : ""}${fechaEst ? ` · estado al ${fecha(fechaEst)}` : ""} · atraso = más de ${UMBRAL_DESV} pp bajo el plan o en amarillo/rojo`);
+            `${lista.length} proyecto(s): ${resumenEst || "—"}${nFalta ? ` · ${nFalta} atraso(s) sin explicar` : ""}${fechaEst ? ` · estado al ${fecha(fechaEst)}` : ""} · atraso = más de ${UMBRAL_DESV} pp bajo el plan`);
           if (!pag.length) return vacioTxt(s, "No hay proyectos en este alcance.");
           const c0 = { align: "center" };
           const filas = [[cab("Nombre del proyecto"), cab("Área"), cab("Responsable / Gestor"), cab("Tipo de proyecto"), cab("Fecha\ninicio", c0), cab("Fecha\nfin", c0), cab("%\nCompletado", c0), cab("%\nPlaneado", c0), cab("Desviación", c0), cab("Estado", c0), cab("Razón de desviación"), cab("Plan de mitigación")]];
@@ -6441,7 +6441,7 @@ ${x.h}</section>`).join("")}
 
   // ---------- Informe ejecutivo de proyectos ----------
   // Por proyecto: % planeado, % ejecutado (avance real), razón de desviación (causa de la lista + detalle), plan de acción, responsable y fecha de estado.
-  // Se diligencia en la ficha del proyecto; es obligatorio cuando el proyecto va más de 5 pp por debajo del plan o en amarillo/rojo.
+  // Se diligencia en la ficha del proyecto; es obligatorio cuando el proyecto va más de 5 pp por debajo del plan.
   const UMBRAL_DESV = 5;
   const numA = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
   const r1 = (n) => Math.round(Number(n) * 10) / 10;
@@ -6449,7 +6449,7 @@ ${x.h}</section>`).join("")}
   const pctTxt = (v) => { const n = numA(v); return n === null || Number.isNaN(n) ? "—" : `${n1(n)}%`; };
   const desvDe = (p) => { const r = numA(p.Avance_Real), pl = numA(p.Avance_Planeado); return r === null || pl === null ? null : r1(r - pl); };
   const CERRADOS = ["Cerrado", "Cancelado"];
-  const exigeDesv = (p) => { if (CERRADOS.includes(p.Estado)) return false; const d = desvDe(p); return (d !== null && d < -UMBRAL_DESV) || ["Amarillo", "Rojo"].includes(p.Semaforo); };
+  const exigeDesv = (p) => { if (CERRADOS.includes(p.Estado)) return false; const d = desvDe(p); return d !== null && d < -UMBRAL_DESV; };   // atraso = más de 5 pp por debajo del plan (el semáforo no cuenta)
   // Estado del informe ejecutivo: Cerrado, Cancelado, En pausa, Atraso o Según lo programado.
   const estadoInforme = (p) => (CERRADOS.includes(p.Estado) || p.Estado === "En pausa" ? p.Estado : exigeDesv(p) ? "Atraso" : "Según lo programado");
   const COLOR_EST_INF = { "Según lo programado": "1E7B45", Atraso: "B42318", "En pausa": "9A6700", Cerrado: "1F3A93", Cancelado: "6B7280" };
@@ -6538,7 +6538,7 @@ ${x.h}</section>`).join("")}
     const falta = faltaInforme(p);
     return `<div class="card ie-card ${falta ? "ie-falta" : ""}"><div class="titulo-fila"><h2>Informe ejecutivo</h2>
         <div class="acciones">${p.Fecha_Estado ? `<span class="sub">Estado al ${fecha(p.Fecha_Estado)}</span>` : `<span class="sub">Sin fecha de estado</span>`}${puede ? `<button class="btn chico" data-ie-editar="${esc(p.ID_Proyecto)}">${tieneInforme(p) || p.Fecha_Estado ? "Actualizar" : "Diligenciar"}</button>` : ""}</div></div>
-      ${falta ? `<p class="texto-rojo ie-aviso">El proyecto va ${desvDe(p) !== null && desvDe(p) < -UMBRAL_DESV ? `${-desvDe(p)} pp por debajo del plan` : `en ${p.Semaforo}`}: falta explicar la desviación y el plan de mitigación.</p>` : ""}
+      ${falta ? `<p class="texto-rojo ie-aviso">El proyecto va ${-desvDe(p)} pp por debajo del plan: falta explicar la desviación y el plan de mitigación.</p>` : ""}
       <div class="ie-grid">
         <div><span class="dato-k">% Planeado</span><b class="ie-ed"${edAvance(p, "Avance_Planeado", puede)}>${pctTxt(p.Avance_Planeado)}</b></div>
         <div><span class="dato-k">% Ejecutado</span><b class="ie-ed"${edAvance(p, "Avance_Real", puede)}>${pctTxt(p.Avance_Real)}</b></div>
@@ -6589,7 +6589,7 @@ ${x.h}</section>`).join("")}
     el.innerHTML = `${barraFiltros()}
       <div class="kpis">
         <div class="kpi"><span class="kpi-t">Proyectos en el informe</span><span class="kpi-v">${ps.length}</span><span class="kpi-d">${ORDEN_EST_INF.map((e) => [e, ps.filter((p) => estadoInforme(p) === e).length]).filter(([, n]) => n).map(([e, n]) => `${n} ${e.toLowerCase()}`).join(" · ") || "con los filtros aplicados"}</span></div>
-        <div class="kpi ${nDesv ? "alerta" : ""}"><span class="kpi-t">En atraso</span><span class="kpi-v">${nDesv}</span><span class="kpi-d">más de ${UMBRAL_DESV} pp por debajo o en amarillo/rojo</span></div>
+        <div class="kpi ${nDesv ? "alerta" : ""}"><span class="kpi-t">En atraso</span><span class="kpi-v">${nDesv}</span><span class="kpi-d">más de ${UMBRAL_DESV} pp por debajo</span></div>
         <div class="kpi ${nFalta ? "alerta" : ""}"><span class="kpi-t">Desviaciones sin explicar</span><span class="kpi-v">${nFalta}</span><span class="kpi-d">sin razón o plan de mitigación</span></div>
         <div class="kpi"><span class="kpi-t">Causa más frecuente</span><span class="kpi-v ie-kpi-txt">${Object.keys(porCausa).length ? esc(Object.entries(porCausa).sort((a, b) => b[1] - a[1])[0][0]) : "—"}</span><span class="kpi-d">${Object.keys(porCausa).length ? Object.entries(porCausa).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : "sin desviaciones registradas"}</span></div>
       </div>
@@ -6620,7 +6620,7 @@ ${x.h}</section>`).join("")}
     const causaTop = Object.entries(causas).sort((a, b) => b[1] - a[1]);
     const ind = [
       { i: "Proyectos en el informe", v: ps.length, d: "Con los filtros aplicados (activos, en pausa, cerrados y cancelados)" },
-      ...ORDEN_EST_INF.map((e) => ({ i: `  ${e}`, v: ps.filter((p) => estadoInforme(p) === e).length, d: e === "Atraso" ? `Más de ${UMBRAL_DESV} pp por debajo del plan o semáforo amarillo/rojo` : "" })),
+      ...ORDEN_EST_INF.map((e) => ({ i: `  ${e}`, v: ps.filter((p) => estadoInforme(p) === e).length, d: e === "Atraso" ? `Más de ${UMBRAL_DESV} pp por debajo del plan` : "" })),
       { i: "Desviaciones sin explicar", v: falta.length, d: falta.length ? falta.map((p) => p.Nombre).join(" · ") : "Ninguna: todos los atrasos tienen razón y plan de mitigación" },
       { i: "Causa más frecuente", v: causaTop.length ? causaTop[0][1] : 0, d: causaTop.length ? causaTop[0][0] : "Sin desviaciones registradas" },
       ...causaTop.map(([c, n]) => ({ i: `  Causa: ${c}`, v: n, d: "" })),
@@ -8181,7 +8181,7 @@ ${x.h}</section>`).join("")}
       if ((R.ORDEN_SEM || { Verde: 0, Amarillo: 1, Rojo: 2 })[s.semaforo] > ({ Verde: 0, Amarillo: 1, Rojo: 2 })[p.Semaforo]) add("semaforo", "media", 6, "resumen", `El semáforo está en ${p.Semaforo}, pero los datos indican ${s.semaforo}`, `Con ${desv > 0 ? `${desv} puntos de atraso` : "estos datos"}${v && v.CPI !== null ? ` y CPI ${v.CPI.toFixed(2).replace(".", ",")}` : ""}, la regla de la PMO sugiere ${s.semaforo}. Un semáforo optimista esconde el problema hasta que es tarde para actuar.`, puedeSeg ? { txt: "Registrar seguimiento", fn: () => formSeguimiento(p) } : null, `${p.Semaforo}>${s.semaforo}`);
     }
     // 5b) Informe ejecutivo: desviación sin explicar
-    if (faltaInforme(p)) add("informe", "alta", 8, "resumen", "Explica la desviación en el informe ejecutivo", `El proyecto va ${desvDe(p) !== null && desvDe(p) < -UMBRAL_DESV ? `${-desvDe(p)} pp por debajo del plan` : `en ${p.Semaforo}`} y no tiene razón de desviación o plan de mitigación. Es lo primero que pregunta el comité: por qué estamos atrasados y qué vamos a hacer.`, (puedeEd || puedeSeg) ? { txt: "Diligenciar informe", fn: () => formInformeEjecutivo(p) } : null, `${p.Avance_Real}|${p.Avance_Planeado}|${p.Semaforo}`);
+    if (faltaInforme(p)) add("informe", "alta", 8, "resumen", "Explica la desviación en el informe ejecutivo", `El proyecto va ${-desvDe(p)} pp por debajo del plan y no tiene razón de desviación o plan de mitigación. Es lo primero que pregunta el comité: por qué estamos atrasados y qué vamos a hacer.`, (puedeEd || puedeSeg) ? { txt: "Diligenciar informe", fn: () => formInformeEjecutivo(p) } : null, `${p.Avance_Real}|${p.Avance_Planeado}|${p.Semaforo}`);
     // 6) Compromisos vencidos
     const venc = S.datos.Compromisos.filter((c) => c.ID_Proyecto === pid && R.estadoCompromiso(c, hoy) === "Vencido");
     if (venc.length) add("comp-venc", venc.length >= 3 ? "alta" : "media", venc.length >= 3 ? 12 : 6, "compromisos", `${plural(venc.length, "compromiso vencido", "compromisos vencidos")}`, "Los compromisos vencidos son la primera señal de que el plan no se está cumpliendo. Ciérralos, reprográmalos con justificación o escálalos; y envía el recordatorio al responsable.", { txt: "Ver compromisos", fn: irTab(p, "compromisos") }, venc.length);
