@@ -156,7 +156,7 @@
     S.cat.Frecuencia_Seguimiento = [...new Set(["Diario", ...(S.cat.Frecuencia_Seguimiento || ["Semanal", "Quincenal", "Mensual"])])];
   }
   // Listas nuevas que se crean solas en la tabla Catalogos la primera vez (luego se editan desde Catálogos).
-  const CATALOGOS_BASE = { Rol_Stakeholder: ["Sponsor", "Líder funcional", "Product Owner"], Causa_Desviacion: ["Recursos", "Proveedor", "Alcance", "Dependencias", "Aprobaciones", "Técnico", "Otra"], Tipo_Proyecto: ["Estratégico / nuevo", "Evolutivo", "Operativo / continuidad", "Regulatorio"], Estado_Ticket: ["Abierto", "En curso", "Resuelto", "Cerrado"],
+  const CATALOGOS_BASE = { Rol_Stakeholder: ["Sponsor", "Líder funcional", "Product Owner"], Causa_Desviacion: ["Recursos", "Proveedor", "Alcance", "Dependencias", "Aprobaciones", "Técnico", "Otra"], Tipo_Proyecto: ["Estratégico / nuevo", "Evolutivo", "Operativo / continuidad", "Regulatorio"], Categoria_Proyecto: ["Asistencial", "Administrativo", "Asistencial y administrativo"], Estado_Ticket: ["Abierto", "En curso", "Resuelto", "Cerrado"],
     Tipo_Cambio: ["Alcance", "Tiempo", "Costo", "Recursos", "Calidad"], Tipo_Demanda: ["Proyecto nuevo", "Mejora / evolutivo", "Regulatorio / obligatorio", "Mantenimiento", "Innovación"], Categoria_Demanda: ["Estratégico", "Operativo", "Cumplimiento"],
     Tipo_Documento: ["Acta", "Cronograma", "Contrato / orden de compra", "Especificación / requerimientos", "Diseño / arquitectura", "Presentación", "Informe", "Manual", "Carpeta", "Otro"],
     Categoria_Leccion: ["Planeación", "Técnica", "Proveedores", "Comunicación", "Equipo", "Calidad", "Gestión del cambio"],
@@ -1568,6 +1568,7 @@
         ${dato("Inicio", fecha(p.Fecha_Inicio))}${dato("Fin planeado", fecha(p.Fecha_Fin_Plan))}
         ${dato("Presupuesto", cop(p.Presupuesto))}${dato("Ejecutado", cop(p.Ejecutado))}
         ${dato("Metodología", esc(p.Metodologia))}${dato("Prioridad", esc(p.Prioridad))}
+        ${dato("Tipo de proyecto", p.Tipo_Proyecto ? esc(p.Tipo_Proyecto) : `<span class="sub">Sin registrar</span>`)}${dato("Categoría", p.Categoria_Proyecto ? esc(p.Categoria_Proyecto) : `<span class="sub">Sin registrar</span>`)}
         ${dato("Frecuencia", agendaDe(p.ID_Proyecto).filter((a) => a.Activa !== "No").length ? agendaDe(p.ID_Proyecto).filter((a) => a.Activa !== "No").map((a) => `<div>${esc(resumenAgenda(a))}</div>`).join("") : esc(p.Frecuencia_Seguimiento))}${dato("Seguimiento", `${pill(e.estado)} <span class="sub">próximo ${fecha(e.proximo)}</span>`)}
         ${dato("Repositorio", enlace(p.URL_Repositorio, "Abrir") || `<span class="sub">Sin registrar</span>`)}${dato("Documentos", enlace(p.URL_Documentos, "Abrir") || `<span class="sub">Sin registrar</span>`)}
         <div class="dato ancho"><div class="dato-k">Comentario de estado</div><div class="dato-v">${esc(p.Comentario_Estado || "—")}</div></div>
@@ -1807,6 +1808,9 @@
     { lista: "Metodologia", t: "Metodología", campo: "Metodologia" },
     { lista: "Fase", t: "Fase", campo: "Fase" },
     { lista: "Prioridad", t: "Prioridad", campo: "Prioridad" },
+    { lista: "Tipo_Proyecto", t: "Tipo de proyecto", campo: "Tipo_Proyecto" },
+    { lista: "Categoria_Proyecto", t: "Categoría del proyecto (asistencial / administrativo…)", campo: "Categoria_Proyecto" },
+    { lista: "Causa_Desviacion", t: "Razón de desviación (informe ejecutivo)", campo: "Causa_Desviacion" },
     { lista: "Rol_Stakeholder", t: "Rol del stakeholder", campo: "Rol", tabla: "Stakeholders", idCol: "ID_Stakeholder" },
     { lista: "Estado_Ticket", t: "Estado del ticket (helpdesk)", campo: "Estado", tabla: "Tickets", idCol: "ID_Ticket" },
     { lista: "Tipo_Cambio", t: "Tipo de cambio", campo: "Tipo", tabla: "Cambios", idCol: "ID_Cambio" },
@@ -6651,7 +6655,7 @@ ${x.h}</section>`).join("")}
   }
   const colsInforme = [
     { t: "Nombre del proyecto", v: (p) => p.Nombre, ancho: 36 }, { t: "Área", v: (p) => p.Cliente_Area, ancho: 18 }, { t: "Responsable / Gestor del proyecto", v: (p) => nombreUsuario(p.PM), ancho: 24 },
-    { t: "Tipo de proyecto", v: (p) => p.Tipo_Proyecto, ancho: 20 }, { t: "Fase", v: (p) => p.Fase, ancho: 16 }, { t: "Fecha inicio", v: (p) => p.Fecha_Inicio, tipo: "fecha" }, { t: "Fecha fin", v: (p) => p.Fecha_Fin_Plan, tipo: "fecha" },
+    { t: "Tipo de proyecto", v: (p) => p.Tipo_Proyecto, ancho: 20 }, { t: "Categoría", v: (p) => p.Categoria_Proyecto, ancho: 18 }, { t: "Fase", v: (p) => p.Fase, ancho: 16 }, { t: "Fecha inicio", v: (p) => p.Fecha_Inicio, tipo: "fecha" }, { t: "Fecha fin", v: (p) => p.Fecha_Fin_Plan, tipo: "fecha" },
     { t: "% Completado", v: (p) => (numA(p.Avance_Real) === null ? "" : r1(p.Avance_Real)), tipo: "pct" }, { t: "% Planeado", v: (p) => (numA(p.Avance_Planeado) === null ? "" : r1(p.Avance_Planeado)), tipo: "pct" },
     { t: "Desviación (pp)", v: (p) => desvDe(p) ?? "", tipo: "num" }, { t: "Estado", v: (p) => estadoInforme(p), ancho: 20, color: true },
     { t: "Razón de desviación", v: (p) => [p.Causa_Desviacion, p.Detalle_Desviacion].filter(Boolean).join(": ") || (exigeDesv(p) ? "" : CERRADOS.includes(p.Estado) ? "" : "Sin desviación"), ancho: 50 },
@@ -6660,7 +6664,8 @@ ${x.h}</section>`).join("")}
 
   const colsProyecto = [
     { t: "ID", v: (p) => p.ID_Proyecto, ancho: 11 }, { t: "Código Almera", v: (p) => p.Codigo_Almera, ancho: 14 }, { t: "Proyecto", v: (p) => p.Nombre, ancho: 34 },
-    { t: "Cliente / área", v: (p) => p.Cliente_Area }, { t: "PM", v: (p) => nombreUsuario(p.PM) }, { t: "Metodología", v: (p) => p.Metodologia, ancho: 14 },
+    { t: "Cliente / área", v: (p) => p.Cliente_Area }, { t: "PM", v: (p) => nombreUsuario(p.PM) }, { t: "Tipo de proyecto", v: (p) => p.Tipo_Proyecto, ancho: 20 }, { t: "Categoría", v: (p) => p.Categoria_Proyecto, ancho: 18 },
+    { t: "Objetivo", v: (p) => p.Objetivo, ancho: 40 }, { t: "Alcance", v: (p) => p.Alcance, ancho: 40 }, { t: "Metodología", v: (p) => p.Metodologia, ancho: 14 },
     { t: "Fase", v: (p) => p.Fase, ancho: 14 }, { t: "Estado", v: (p) => p.Estado, ancho: 12, color: true }, { t: "Semáforo", v: (p) => p.Semaforo, ancho: 11, color: true },
     { t: "Prioridad", v: (p) => p.Prioridad, ancho: 11 }, { t: "Avance real", v: (p) => p.Avance_Real, tipo: "pct" }, { t: "Avance planeado", v: (p) => p.Avance_Planeado, tipo: "pct" },
     { t: "Inicio", v: (p) => p.Fecha_Inicio, tipo: "fecha" }, { t: "Fin planeado", v: (p) => p.Fecha_Fin_Plan, tipo: "fecha" }, { t: "Fin línea base", v: (p) => p.Fecha_Fin_Base, tipo: "fecha" },
@@ -8579,6 +8584,7 @@ ${x.h}</section>`).join("")}
       { k: "Codigo_Almera", label: "Código Almera", placeholder: "Código del proyecto en Almera" },
       { k: "Cliente_Area", label: "Cliente / área", tipo: "select", opciones: S.cat.Cliente_Area },
       { k: "Tipo_Proyecto", label: "Tipo de proyecto", tipo: "select", opciones: S.cat.Tipo_Proyecto || CATALOGOS_BASE.Tipo_Proyecto, cat: "Tipo_Proyecto", ayuda: "Estratégico / nuevo: crea algo que no existía · Evolutivo: mejora un sistema en producción · Operativo / continuidad: mantiene lo que existe · Regulatorio: lo exige una norma." },
+      { k: "Categoria_Proyecto", label: "Categoría del proyecto", tipo: "select", opciones: S.cat.Categoria_Proyecto || CATALOGOS_BASE.Categoria_Proyecto, cat: "Categoria_Proyecto", ayuda: "Asistencial: toca la atención del paciente · Administrativo: procesos de soporte. Con «+ Crear nuevo…» agregas otra categoría." },
       { k: "PM", label: "PM responsable", tipo: "select", opciones: pms, bloqueado: pmFijo,
         ayuda: pmFijo ? "Quedas como PM de esta iniciativa." : "Solo aparecen usuarios con rol PM. El PM verá este proyecto." },
       { k: "Dedicacion_PM", label: "Dedicación del PM a este proyecto (%)", tipo: "number", min: 0, max: 100, placeholder: "Ej.: 40", ayuda: "Suma en «Capacidad del equipo». Si el PM también está en el equipo, es la misma dedicación: se replica y no se suma dos veces." },
