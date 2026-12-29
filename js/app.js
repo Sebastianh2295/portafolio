@@ -413,6 +413,8 @@
     enlazarActas(el);
     enlazarEsfuerzo(el);
     enlazarPMO(el);
+    el.querySelectorAll("[data-epica]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const p = proyecto(b.dataset.epica); if (p) descargarEpica(p); }));
+    el.querySelectorAll("[data-obj-editar]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const p = proyecto(b.dataset.objEditar); if (p) { formProyecto(p); setTimeout(() => { const x = document.querySelector('#m-form [name="Objetivo"]'); if (x) { x.scrollIntoView({ block: "center" }); x.focus(); } }, 50); } }));
     el.querySelectorAll("[data-ie-editar]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const p = proyecto(b.dataset.ieEditar); if (p) formInformeEjecutivo(p); }));
     panelPMO();
     animarVista(el);
@@ -1570,6 +1572,7 @@
         ${dato("Repositorio", enlace(p.URL_Repositorio, "Abrir") || `<span class="sub">Sin registrar</span>`)}${dato("Documentos", enlace(p.URL_Documentos, "Abrir") || `<span class="sub">Sin registrar</span>`)}
         <div class="dato ancho"><div class="dato-k">Comentario de estado</div><div class="dato-v">${esc(p.Comentario_Estado || "—")}</div></div>
       </div>
+      ${cardObjetivo(p, puedeP("editarProyecto"))}
       ${cardInformeEjecutivo(p, puedeP("editarProyecto") || puedeP("seguimiento"))}
       ${cardDesempeno(p)}
       ${cardEsfuerzo(p)}
@@ -3006,6 +3009,7 @@
         fila("PM responsable", t(nombreUsuario(p.PM))), fila("Metodología", t(p.Metodologia)), fila("Prioridad", t(p.Prioridad)),
         fila("Fecha de inicio", fecha(p.Fecha_Inicio)), fila("Fin planeado", fecha(p.Fecha_Fin_Plan)), fila("Frecuencia de seguimiento", agendaDe(pid).filter((a) => a.Activa !== "No").length ? agendaDe(pid).filter((a) => a.Activa !== "No").map((a) => esc(resumenAgenda(a))).join("<br>") : t(p.Frecuencia_Seguimiento)),
         fila("Estado del seguimiento", `${t(e.estado)} · próximo ${fecha(e.proximo)}`), fila("Presupuesto", cop(p.Presupuesto)), fila("Ejecutado", cop(p.Ejecutado)),
+        fila("Objetivo", t(p.Objetivo)), fila("Alcance", t(p.Alcance)), fila("Épica", p.URL_Epica ? enlaceHV(p.URL_Epica) : t(p.Epica_Archivo)),
         fila("Repositorio", enlaceHV(p.URL_Repositorio)), fila("Documentos", enlaceHV(p.URL_Documentos)), fila("Comentario de estado", t(p.Comentario_Estado)),
       ].join("")}</table>` },
       { t: "Desempeño y línea base", d: vEvm ? `SPI ${f2(vEvm.SPI)} · CPI ${f2(vEvm.CPI)}${lineaBase(p).tiene ? ` · LB${lineaBase(p).num}` : ""}` : "sin presupuesto", h: `${(() => { const v = evmDe(p); if (!v) return `<p class="hv-vacio">Sin presupuesto registrado: no se calcula el valor ganado.</p>`;
@@ -8580,31 +8584,36 @@ ${x.h}</section>`).join("")}
       { k: "Dedicacion_PM", label: "Dedicación del PM a este proyecto (%)", tipo: "number", min: 0, max: 100, placeholder: "Ej.: 40", ayuda: "Suma en «Capacidad del equipo». Si el PM también está en el equipo, es la misma dedicación: se replica y no se suma dos veces." },
       { k: "Metodologia", label: "Metodología", tipo: "select", opciones: S.cat.Metodologia },
       { k: "Prioridad", label: "Prioridad", tipo: "select", opciones: S.cat.Prioridad, def: "Media" },
-      { seccion: "2. Estado" },
+      { seccion: "2. Objetivo, alcance y épica", ayuda: "para tener todo el proyecto en un solo lugar" },
+      { k: "Objetivo", label: "Objetivo del proyecto", tipo: "textarea", ancho: true, placeholder: "Qué se quiere lograr y para qué. Ej.: Implementar la trazabilidad de medicamentos de control especial para reducir pérdidas y cumplir la norma." },
+      { k: "Alcance", label: "Alcance del proyecto", tipo: "textarea", ancho: true, placeholder: "Qué incluye y qué NO incluye. Ej.: Incluye farmacia central y 3 servicios piloto. No incluye integración con proveedores externos." },
+      { k: "URL_Epica", label: "Enlace a la épica (opcional)", tipo: "url", placeholder: "https://dev.azure.com/…/_workitems/edit/1234" },
+      { html: `<div class="campo ancho"><label>Documento de la épica</label><div id="fp-epica"></div></div>` },
+      { seccion: "3. Estado" },
       { k: "Fase", label: "Fase", tipo: "select", opciones: S.cat.Fase, def: "Inicio" },
       { k: "Estado", label: "Estado", tipo: "select", opciones: S.cat.Estado, def: "Activo" },
       { k: "Semaforo", label: "Semáforo", tipo: "select", opciones: S.cat.Semaforo, def: "Verde" },
       { k: "Frecuencia_Seguimiento", label: "Frecuencia de seguimiento", tipo: "select", opciones: S.cat.Frecuencia_Seguimiento, def: "Semanal",
         bloqueado: !frecuenciaLibre, ayuda: frecuenciaLibre ? "Cada cuánto debe reportar el PM." : "La define la PMO." },
-      { seccion: "3. Fechas y avance" },
+      { seccion: "4. Fechas y avance" },
       { k: "Fecha_Inicio", label: "Fecha de inicio", tipo: "date", def: R.hoyISO() },
       { k: "Fecha_Fin_Plan", label: "Fecha fin planeada", tipo: "date" },
       { k: "Avance_Real", label: "Avance real (%)", tipo: "number", min: 0, max: 100, def: 0, ayuda: "Lo que lleva hoy. También se actualiza con cada seguimiento." },
       { k: "Avance_Planeado", label: "Avance planeado a hoy (%)", tipo: "number", min: 0, max: 100, def: 0, ayuda: "Lo que debería llevar según el plan." },
-      { seccion: "4. Presupuesto", ayuda: "en pesos colombianos, sin puntos" },
+      { seccion: "5. Presupuesto", ayuda: "en pesos colombianos, sin puntos" },
       { k: "Presupuesto", label: "Presupuesto (COP)", tipo: "number", min: 0, def: 0 },
       { k: "Ejecutado", label: "Ejecutado (COP)", tipo: "number", min: 0, def: 0 },
-      { seccion: "5. Priorización", ayuda: "califica de 1 (muy bajo) a 5 (muy alto); alimenta el menú Priorización" },
+      { seccion: "6. Priorización", ayuda: "califica de 1 (muy bajo) a 5 (muy alto); alimenta el menú Priorización" },
       ...CRITERIOS.map((c) => ({ k: c.k, label: c.t, tipo: "select", opciones: [[1, "1 · Muy bajo"], [2, "2 · Bajo"], [3, "3 · Medio"], [4, "4 · Alto"], [5, "5 · Muy alto"]] })),
-      { seccion: "6. Proveedores", ayuda: "márcalos o crea uno nuevo aquí mismo" },
+      { seccion: "7. Proveedores", ayuda: "márcalos o crea uno nuevo aquí mismo" },
       { k: "Proveedores", label: "Proveedor(es) del proyecto", tipo: "checks", vacio: "Aún no hay proveedores. Créalos en Catálogos → Proveedores.",
         opciones: proveedoresActivos(p ? p.Proveedores : "").map((x) => [x.ID_Proveedor, x.Nombre]) },
-      { seccion: "7. Equipo y stakeholders", ayuda: "roles, personas y su dedicación" },
+      { seccion: "8. Equipo y stakeholders", ayuda: "roles, personas y su dedicación" },
       { html: `<div id="fp-equipo"></div>` },
-      { seccion: "8. Enlaces", ayuda: "opcionales; pega la dirección completa" },
+      { seccion: "9. Enlaces", ayuda: "opcionales; pega la dirección completa" },
       { k: "URL_Repositorio", label: "URL del repositorio", tipo: "url", placeholder: "https://github.com/… o https://dev.azure.com/…" },
       { k: "URL_Documentos", label: "URL de documentos", tipo: "url", placeholder: "https://…sharepoint.com/…" },
-      { seccion: "9. Comentario" },
+      { seccion: "10. Comentario" },
       { k: "Comentario_Estado", label: "Comentario de estado", tipo: "textarea", placeholder: "Novedad principal del proyecto" },
     ];
     const valores = p ? { ...p } : { ...(pref || {}), PM: pmFijo ? u.Correo : (pref && pref.PM) || "" };
@@ -8684,6 +8693,35 @@ ${x.h}</section>`).join("")}
       await S.api.agregarFilas("Stakeholders", pendStk.map((x, i) => { const r = recs[i] || {}; return { ID_Stakeholder: R.siguienteIdHijo("STK", base, "ID_Stakeholder", pid, i), ID_Proyecto: pid,
         Rol: x.Rol, Nombre: r.Nombre || x.Nombre, Cargo: r.Cargo || "", Area: r.Area || "", Correo: x.Correo || r.Correo || "", Telefono: r.Telefono || "", ID_Proveedor: r.ID_Proveedor || "", Dedicacion: x.Dedicacion, ID_Recurso: r.ID_Recurso || "" }; }));
     };
+    // Épica: un archivo (Word, PDF, Excel…) que se guarda en el Excel del portafolio con el proyecto.
+    let epica = null;   // { accion: "subir", bytes, nombre, tipo } | { accion: "quitar" }
+    const initEpica = (m) => {
+      const cont = m.querySelector("#fp-epica");
+      if (!cont) return;
+      const pintar = () => {
+        const actual = p && p.Epica_Archivo && !(epica && epica.accion === "quitar") ? p.Epica_Archivo : "";
+        cont.innerHTML = `${epica && epica.accion === "subir" ? `<div class="ep-arch">📎 <b>${esc(epica.nombre)}</b> <span class="sub">(${Math.max(1, Math.round(epica.bytes.length / 1024))} KB · se guarda al guardar el proyecto)</span> <button type="button" class="btn enlace" id="ep-deshacer">Quitar</button></div>`
+          : actual ? `<div class="ep-arch">📎 <b>${esc(actual)}</b> <button type="button" class="btn enlace" id="ep-ver">Descargar</button> <button type="button" class="btn enlace" id="ep-quitar">Quitar</button></div>`
+          : `<div class="sub">${epica && epica.accion === "quitar" ? "La épica se quitará al guardar. " : ""}Sin documento adjunto.</div>`}
+          <label class="btn chico ep-subir">${actual || (epica && epica.accion === "subir") ? "Reemplazar archivo" : "📎 Adjuntar épica"}<input type="file" id="ep-file" hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.png,.jpg,.jpeg"></label>
+          <div class="error-campo" id="ep-err"></div>`;
+        const $e = (id) => cont.querySelector(id);
+        $e("#ep-file").addEventListener("change", async (ev) => {
+          const f = ev.target.files[0]; if (!f) return;
+          if (f.size > 10 * 1024 * 1024) { $e("#ep-err").textContent = "El archivo pesa más de 10 MB. Guárdalo en SharePoint y pega el enlace en «Enlace a la épica»."; return; }
+          epica = { accion: "subir", bytes: new Uint8Array(await f.arrayBuffer()), nombre: f.name, tipo: f.type || "application/octet-stream" }; pintar();
+        });
+        if ($e("#ep-deshacer")) $e("#ep-deshacer").addEventListener("click", () => { epica = null; pintar(); });
+        if ($e("#ep-quitar")) $e("#ep-quitar").addEventListener("click", () => { epica = { accion: "quitar" }; pintar(); });
+        if ($e("#ep-ver")) $e("#ep-ver").addEventListener("click", () => descargarEpica(p));
+      };
+      pintar();
+    };
+    const guardarEpica = async (pid) => {
+      if (!epica) return;
+      if (epica.accion === "subir") { await guardarArchivo(idEpica(pid), epica.bytes, epica.nombre, epica.tipo, "la épica"); await S.api.actualizarPorId("Proyectos", "ID_Proyecto", pid, { Epica_Archivo: epica.nombre }); }
+      else { await S.api.borrarArchivo(idEpica(pid)); await S.api.actualizarPorId("Proyectos", "ID_Proyecto", pid, { Epica_Archivo: "" }); }
+    };
     // Crear un proveedor sin salir del formulario: se guarda de inmediato y queda marcado.
     const initProv = (m) => {
       const checks = m.querySelector('[data-checks="Proveedores"]');
@@ -8728,12 +8766,12 @@ ${x.h}</section>`).join("")}
         const fila = { ...fd, Nombre: fd.Nombre || `Iniciativa ${id}`, ID_Proyecto: id, Avance_Real: fd.Avance_Real === "" ? 0 : fd.Avance_Real, ...sello() };
         S.pid = fila.ID_Proyecto;
         S.vista = "ficha";
-        guardar(async () => { await S.api.agregarFila("Proyectos", fila); await guardarEquipo(id); await sincronizarDedPM(id, fd.Dedicacion_PM); if (alCrear) await alCrear(id); }, `Iniciativa ${fila.ID_Proyecto} registrada`);
+        guardar(async () => { await S.api.agregarFila("Proyectos", fila); await guardarEquipo(id); await guardarEpica(id); await sincronizarDedPM(id, fd.Dedicacion_PM); if (alCrear) await alCrear(id); }, `Iniciativa ${fila.ID_Proyecto} registrada`);
       } else {
         const seCierra = fd.Estado === "Cerrado" && p.Estado !== "Cerrado";
         if (seCierra) { S.fichaTab = "lecciones"; if ((S.cat.Fase || []).includes("Cierre")) fd.Fase = "Cierre"; }
         const pend = seCierra ? pendientesCierre(p) : [];
-        guardar(async () => { await S.api.actualizarPorId("Proyectos", "ID_Proyecto", p.ID_Proyecto, { ...fd, ...sello() }); await guardarEquipo(p.ID_Proyecto); await sincronizarDedPM(p.ID_Proyecto, fd.Dedicacion_PM); },
+        guardar(async () => { await S.api.actualizarPorId("Proyectos", "ID_Proyecto", p.ID_Proyecto, { ...fd, ...sello() }); await guardarEquipo(p.ID_Proyecto); await guardarEpica(p.ID_Proyecto); await sincronizarDedPM(p.ID_Proyecto, fd.Dedicacion_PM); },
           seCierra ? `Proyecto cerrado.${pend.length ? ` Quedaron abiertos: ${pend.join(", ")}.` : ""} Es buen momento para registrar las lecciones aprendidas.` : "Guardado");
       }
     }, (fd) => {
@@ -8745,9 +8783,29 @@ ${x.h}</section>`).join("")}
       if (fd.Avance_Real !== "" && fd.Avance_Planeado !== "" && (Number(fd.Avance_Real) > 100 || Number(fd.Avance_Planeado) > 100)) return "El avance va de 0 a 100%.";
       return "";
     },
-    !nuevo && R.puede(u, "verTodo") ? { init: (m) => { initProv(m); initEquipo(m); }, eliminar: { texto: "Eliminar proyecto", titulo: `Eliminar ${p.ID_Proyecto}`,
+    !nuevo && R.puede(u, "verTodo") ? { init: (m) => { initProv(m); initEquipo(m); initEpica(m); }, eliminar: { texto: "Eliminar proyecto", titulo: `Eliminar ${p.ID_Proyecto}`,
       mensaje: `Se borrará «${p.Nombre}» con todos sus seguimientos, compromisos, hitos, riesgos, stakeholders y actas. No se puede deshacer. Si solo terminó, mejor cambia su estado a Cerrado o Cancelado.`,
-      accion: () => { S.vista = "proyectos"; guardar(() => eliminarProyecto(p.ID_Proyecto), `Proyecto ${p.ID_Proyecto} eliminado`); } } } : { init: (m) => { initProv(m); initEquipo(m); } });
+      accion: () => { S.vista = "proyectos"; guardar(() => eliminarProyecto(p.ID_Proyecto), `Proyecto ${p.ID_Proyecto} eliminado`); } } } : { init: (m) => { initProv(m); initEquipo(m); initEpica(m); } });
+  }
+
+  const idEpica = (pid) => `EPI-${pid}`;
+  async function descargarEpica(p) {
+    try { cargando(true, "Descargando la épica…"); const f = await leerArchivo(idEpica(p.ID_Proyecto)); descargar(f.bytes, f.nombre || p.Epica_Archivo, f.tipo); }
+    catch (e) { toast("No se pudo descargar la épica: " + e.message, true); }
+    finally { cargando(false); }
+  }
+  // Tarjeta de la ficha: objetivo, alcance y épica del proyecto.
+  function cardObjetivo(p, puede) {
+    const vacioTxt = (t) => `<span class="sub">${t}</span>`;
+    return `<div class="card obj-card"><div class="titulo-fila"><h2>Objetivo y alcance</h2>${puede ? `<button class="btn chico" data-obj-editar="${esc(p.ID_Proyecto)}">Editar</button>` : ""}</div>
+      <div class="obj-grid">
+        <div><div class="dato-k">Objetivo</div><div class="obj-txt">${p.Objetivo ? esc(p.Objetivo) : vacioTxt("Sin registrar. Escríbelo en Editar proyecto → 2. Objetivo, alcance y épica.")}</div></div>
+        <div><div class="dato-k">Alcance</div><div class="obj-txt">${p.Alcance ? esc(p.Alcance) : vacioTxt("Sin registrar.")}</div></div>
+      </div>
+      <div class="obj-epica"><span class="dato-k">Épica</span>
+        ${p.Epica_Archivo ? `<button class="btn chico" data-epica="${esc(p.ID_Proyecto)}">📎 ${esc(corta(p.Epica_Archivo, 60))}</button>` : ""}
+        ${p.URL_Epica && esURL(p.URL_Epica) ? `<a class="btn chico" href="${esc(p.URL_Epica)}" target="_blank" rel="noopener">Abrir épica ↗</a>` : ""}
+        ${!p.Epica_Archivo && !(p.URL_Epica && esURL(p.URL_Epica)) ? vacioTxt("Sin épica adjunta.") : ""}</div></div>`;
   }
 
   // Lo que sigue abierto al cerrar un proyecto (se avisa; no bloquea salvo cambios por decidir).
@@ -9081,6 +9139,7 @@ ${x.h}</section>`).join("")}
   async function eliminarProyecto(pid) {
     const segs = S.datos.Seguimientos.filter((s) => s.ID_Proyecto === pid);
     const actas = segs.filter((x) => x.Acta_Archivo).map((x) => x.ID_Seguimiento);
+    if ((proyecto(pid) || {}).Epica_Archivo) actas.push(idEpica(pid));   // la épica adjunta también se borra
     if (actas.length) await S.api.borrarArchivos(actas);
     const borrar = (tabla, col, filas) => (filas.length ? S.api.eliminarFilas(tabla, col, filas.map((f) => f[col])) : null);
     await borrarAdjuntos((S.datos.Comentarios || []).filter((x) => x.ID_Proyecto === pid));

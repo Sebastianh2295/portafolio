@@ -1573,3 +1573,11 @@ kbd { border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4
 .ie-tabla td:nth-child(14) { min-width: 280px; }
 .ie-tabla td.num { white-space: nowrap; }
 .ie-fe[data-ed] { cursor: pointer; border-bottom: 1px dashed var(--linea); }
+
+/* ---------- v121: objetivo, alcance y épica ---------- */
+.obj-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
+@media (max-width: 800px) { .obj-grid { grid-template-columns: 1fr; } }
+.obj-txt { white-space: pre-wrap; line-height: 1.5; }
+.obj-epica { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borde); }
+.ep-arch { margin-bottom: 6px; }
+.ep-subir { cursor: pointer; }
