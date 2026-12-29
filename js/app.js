@@ -2214,7 +2214,18 @@
       const dis = c.bloqueado ? "disabled" : "";
       if (c.tipo === "checks") {
         const marcados = String(v).split(/[,;]/).map((x) => x.trim());
-        return `<div class="checks" data-checks="${c.k}">${c.opciones.map((o) => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<label class="check"><input type="checkbox" value="${esc(val)}" ${marcados.includes(String(val)) ? "checked" : ""} ${dis}> ${esc(txt)}</label>`; }).join("") || `<span class="sub">${esc(c.vacio || "Sin opciones.")}</span>`}</div>`;
+        // Opciones largas («Título (detalle)») se ven como tarjetas: título arriba y detalle en gris.
+        const ops = c.opciones.map((o) => (Array.isArray(o) ? o : [o, o]));
+        const tarjetas = ops.some(([, t]) => String(t).length > 28);
+        const partes = (t) => { const m = String(t).match(/^(.*?)\s*\((.*)\)\s*$/); return m ? [m[1], m[2]] : [String(t), ""]; };
+        const items = ops.map(([val, txt]) => {
+          const chk = `<input type="checkbox" value="${esc(val)}" ${marcados.includes(String(val)) ? "checked" : ""} ${dis}>`;
+          if (!tarjetas) return `<label class="check">${chk} ${esc(txt)}</label>`;
+          const [t, d] = partes(txt);
+          return `<label class="check chk-tarj">${chk}<span><b>${esc(t)}</b>${d ? `<small>${esc(d.charAt(0).toUpperCase() + d.slice(1))}</small>` : ""}</span></label>`;
+        }).join("");
+        const todas = tarjetas && ops.length > 4 && !dis ? `<div class="chk-todas"><a href="#" data-chk-todas="1">Marcar todas</a> · <a href="#" data-chk-todas="0">Ninguna</a></div>` : "";
+        return `${todas}<div class="checks${tarjetas ? " checks-tarj" : ""}" data-checks="${c.k}">${items || `<span class="sub">${esc(c.vacio || "Sin opciones.")}</span>`}</div>`;
       }
       if (c.tipo === "select") {
         const ops = c.opciones || [];
@@ -2228,7 +2239,8 @@
     };
     const cuerpo = campos.map((c) => (c.html ? `<div class="ancho form-html">${c.html}</div>` : c.seccion
       ? `<div class="form-seccion">${esc(c.seccion)}${c.ayuda ? `<span class="sub"> · ${esc(c.ayuda)}</span>` : ""}</div>`
-      : `<label class="${c.tipo === "textarea" || c.tipo === "checks" || c.ancho ? "ancho" : ""}"><span class="etq">${esc(c.label)}</span>${control(c)}${c.ayuda ? `<span class="sub">${esc(c.ayuda)}</span>` : ""}<span class="error-campo" data-e="${c.k}"></span></label>`)).join("");
+      : (() => { const tag = c.tipo === "checks" ? "div" : "label"; // un grupo de casillas no va dentro de otro <label>
+        return `<${tag} class="${c.tipo === "textarea" || c.tipo === "checks" || c.ancho ? "ancho" : ""}${tag === "div" ? " campo-grupo" : ""}"><span class="etq">${esc(c.label)}</span>${control(c)}${c.ayuda ? `<span class="sub">${esc(c.ayuda)}</span>` : ""}<span class="error-campo" data-e="${c.k}"></span></${tag}>`; })())).join("");
     m.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true" aria-label="${esc(titulo)}">
       <div class="titulo-fila"><h2>${esc(titulo)}</h2><button class="btn enlace" id="m-cerrar" aria-label="Cerrar">✕</button></div>
       <form id="m-form" novalidate>${extra.antes || ""}<div class="form-grid">${cuerpo}</div>${extra.despues || ""}
@@ -2239,6 +2251,11 @@
     $("#m-cancelar").addEventListener("click", cerrarModal);
     if (extra.eliminar) $("#m-eliminar").addEventListener("click", () => confirmar(extra.eliminar.titulo || extra.eliminar.texto, extra.eliminar.mensaje, "Eliminar", extra.eliminar.accion));
     m.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarModal(); });
+    m.querySelectorAll("[data-chk-todas]").forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault();
+      const grupo = a.closest(".campo-grupo").querySelector(".checks");
+      grupo.querySelectorAll("input[type=checkbox]:not(:disabled)").forEach((i) => { i.checked = a.dataset.chkTodas === "1"; i.dispatchEvent(new Event("change", { bubbles: true })); });
+    }));
     // Enter en un campo auxiliar (crear rol, persona, proveedor…) ejecuta su propio botón, no guarda todo el formulario.
     m.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.target.tagName !== "INPUT" || e.target.name || e.defaultPrevented) return;
