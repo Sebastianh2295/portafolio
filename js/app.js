@@ -530,7 +530,7 @@
   }
 
   // Barra de filtros común: PM, proyecto, estado y metodología, más los filtros guardados.
-  function barraFiltros() {
+  function barraFiltros(o = {}) {
     const F = S.filtros;
     const todos = visibles();
     const ordenar = (a, b) => String(a[1]).localeCompare(String(b[1]), "es");
@@ -548,10 +548,11 @@
         <option value="">${enUso ? "— Ninguno —" : activos ? "— Filtro sin guardar —" : "— Elegir —"}</option>
         ${guardados.map((f) => `<option value="${esc(f.ID_Filtro)}" ${enUso && enUso.ID_Filtro === f.ID_Filtro ? "selected" : ""}>${esc(etiquetaF(f))}</option>`).join("")}</select></label>` : ""}
       ${pms.length > 1 ? sel("fg-pm", "PM", pms, F.pm, "Todos") : ""}
-      ${sel("fg-proy", "Proyecto", proys, F.proyecto, "Todos")}
+      ${sel("fg-proy", "Proyecto", proys, F.proyecto, "Todos").replace('class="filtro"', 'class="filtro f-proy"')}
       ${sel("fg-est", "Estado", (S.cat.Estado || []).map((v) => [v, v]), F.estado, "Todos")}
       ${sel("fg-met", "Metodología", (S.cat.Metodologia || []).map((v) => [v, v]), F.metodologia, "Todas")}
-      <div class="filtro-info"><span>${filtrados().length} de ${todos.length} proyecto(s)</span>
+      ${o.extra || ""}
+      <div class="filtro-info"><span>${o.conteo ?? `${filtrados().length} de ${todos.length} proyecto(s)`}</span>
         ${activos && !enUso ? `<button class="btn chico" id="fg-guardar" title="Guarda esta combinación para usarla con un clic">💾 Guardar filtro</button>` : ""}
         ${editable ? `<button class="btn enlace" id="fg-editar">Editar filtro</button>` : ""}
         ${activos ? `<button class="btn enlace" id="fg-limpiar">Limpiar filtros</button>` : ""}</div>
@@ -1501,6 +1502,10 @@
       toast(`Para ${v === "Cerrado" ? "cerrar" : "cancelar"} el proyecto revisa y guarda el formulario.`);
       return false;
     };
+    // Columnas que nadie ha llenado no ocupan espacio (se diligencian en Editar proyecto).
+    const sinEstado = (p) => esBacklog(p) && !["Cerrado", "Cancelado"].includes(p.Estado);
+    const verDed = lista.some((p) => dedPM(p) !== null), verMet = lista.some((p) => p.Metodologia);
+    const nCols = 12 + (verDed ? 1 : 0) + (verMet ? 1 : 0);
     const edFin = (p) => () => {
       if (!lineaBase(p).tiene) return true;
       confirmar("Fecha comprometida en línea base", `«${p.Nombre}» tiene línea base: mover el fin planeado se registra como control de cambios (tiempo) para no perder la trazabilidad.`, "Registrar control de cambios", () => { cerrarModal(); formCambio(p); }, "primario");
@@ -1508,22 +1513,19 @@
     };
     el.innerHTML = `
       <div class="titulo-fila"><h1>Proyectos</h1>${R.puede(S.usuario, "crearProyecto") ? `<button class="btn primario" id="b-nuevo">+ Nueva iniciativa</button>` : ""}</div>
-      ${barraFiltros()}
-      <div class="filtros">
-        <label class="filtro crece"><span>Buscar</span><input id="f-texto" type="search" placeholder="ID, nombre, área o código Almera" value="${esc(FL.texto)}"></label>
-        <label class="filtro"><span>Semáforo</span><select id="f-sem"><option value="">Todos</option>${(S.cat.Semaforo || []).map((v) => `<option ${v === FL.semaforo ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
-        <span class="sub">${lista.length} resultado(s)</span>
-      </div>
-      <div class="card"><div class="tabla-scroll"><table>
-        <thead><tr><th>Proyecto</th><th class="opc">Área</th><th>PM</th><th class="opc" title="% de dedicación del PM a este proyecto (se usa en Capacidad del equipo)">Dedicación PM</th><th class="opc">Metodología</th><th class="opc">Fase</th><th>Estado</th><th>Semáforo</th><th>Avance real / plan</th><th class="opc">Fin plan</th><th class="opc">Valor FSFB</th><th class="opc" title="Horas reales o estimadas del mes a la fecha / planeadas a la fecha">Horas del mes</th><th title="Salud según el Analista PMO (0-100): clic para ver sus recomendaciones">Salud</th><th>Seguimiento</th></tr></thead>
+      ${barraFiltros({ conteo: `<b>${lista.length}</b> de ${visibles().length} proyecto(s)`, extra: `
+        <label class="filtro f-sem"><span>Semáforo</span><select id="f-sem"><option value="">Todos</option>${(S.cat.Semaforo || []).map((v) => `<option ${v === FL.semaforo ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <label class="filtro crece f-buscar"><span>Buscar</span><input id="f-texto" type="search" placeholder="🔍 ID, nombre, área o código Almera" value="${esc(FL.texto)}"></label>` })}
+      <div class="card"><div class="tabla-scroll"><table class="tabla-proyectos">
+        <thead><tr><th>Proyecto</th><th class="opc">Área</th><th>PM</th>${verDed ? `<th class="opc" title="% de dedicación del PM a este proyecto (se usa en Capacidad del equipo)">Dedicación PM</th>` : ""}${verMet ? `<th class="opc">Metodología</th>` : ""}<th class="opc">Fase</th><th>Estado</th><th>Semáforo</th><th>Avance real / plan</th><th class="opc">Fin plan</th><th class="opc">Valor FSFB</th><th class="opc" title="Horas reales o estimadas del mes a la fecha / planeadas a la fecha">Horas del mes</th><th title="Salud según el Analista PMO (0-100): clic para ver sus recomendaciones">Salud</th><th>Seguimiento</th></tr></thead>
         <tbody>${lista.map((p) => `<tr class="clic ${["Cerrado", "Cancelado"].includes(p.Estado) ? "fila-inactiva" : ""}" data-pid="${esc(p.ID_Proyecto)}" tabindex="0">
           <td><b>${esc(p.Nombre)}</b><div class="sub">${esc(p.ID_Proyecto)} · prioridad ${esc(String(p.Prioridad).toLowerCase())}</div></td><td class="opc"${EP(p, "Cliente_Area", { tipo: "select", opciones: S.cat.Cliente_Area, etiqueta: "Área" })}>${esc(p.Cliente_Area)}</td>
-          <td${EP(p, "PM", { tipo: "select", opciones: pmsEd, puede: R.puede(S.usuario, "verTodo"), etiqueta: "PM" })}>${persona(nombreUsuario(p.PM))}</td><td class="opc nowrap"${EP(p, "Dedicacion_PM", { tipo: "number", min: 0, max: 100, etiqueta: "Dedicación del PM", despues: (v) => sincronizarDedPM(p.ID_Proyecto, v) })}>${dedPM(p) !== null ? `<b>${dedPM(p)}%</b>` : `<span class="sub">—</span>`}</td><td class="opc"${EP(p, "Metodologia", { tipo: "select", opciones: S.cat.Metodologia, etiqueta: "Metodología" })}>${esc(p.Metodologia)}</td>
-          <td class="opc"${EP(p, "Fase", { tipo: "select", opciones: S.cat.Fase, etiqueta: "Fase" })}>${chipFase(p.Fase)}</td><td${EP(p, "Estado", { tipo: "select", opciones: S.cat.Estado, antes: edEstado(p), etiqueta: "Estado" })}>${chipEstadoP(p.Estado)}</td>
-          <td${EP(p, "Semaforo", { tipo: "select", opciones: S.cat.Semaforo, vacio: "—", etiqueta: "Semáforo" })}>${p.Estado === "Activo" || p.Semaforo ? chipSemaforo(p.Semaforo) : `<span class="sub">—</span>`}</td>
+          <td${EP(p, "PM", { tipo: "select", opciones: pmsEd, puede: R.puede(S.usuario, "verTodo"), etiqueta: "PM" })}>${persona(nombreUsuario(p.PM))}</td>${verDed ? `<td class="opc nowrap"${EP(p, "Dedicacion_PM", { tipo: "number", min: 0, max: 100, etiqueta: "Dedicación del PM", despues: (v) => sincronizarDedPM(p.ID_Proyecto, v) })}>${dedPM(p) !== null ? `<b>${dedPM(p)}%</b>` : `<span class="sub">—</span>`}</td>` : ""}${verMet ? `<td class="opc"${EP(p, "Metodologia", { tipo: "select", opciones: S.cat.Metodologia, etiqueta: "Metodología" })}>${p.Metodologia ? esc(p.Metodologia) : `<span class="sub">—</span>`}</td>` : ""}
+          <td class="opc"${EP(p, "Fase", { tipo: "select", opciones: S.cat.Fase, etiqueta: "Fase" })}>${chipFase(p.Fase)}</td><td${EP(p, "Estado", { tipo: "select", opciones: S.cat.Estado, antes: edEstado(p), etiqueta: "Estado" })}>${sinEstado(p) ? `<span class="ep ep-sin" title="En backlog: aún no se ha asignado">Sin estado</span>` : chipEstadoP(p.Estado)}</td>
+          <td${EP(p, "Semaforo", { tipo: "select", opciones: S.cat.Semaforo, vacio: "—", etiqueta: "Semáforo" })}>${!sinEstado(p) && (p.Estado === "Activo" || p.Semaforo) ? chipSemaforo(p.Semaforo) : `<span class="sub">—</span>`}</td>
           <td class="celda-avance"${EP(p, "Avance_Real", { tipo: "number", min: 0, max: 100, requerido: true, etiqueta: "Avance real" })}>${barraAvance(p.Avance_Real, p.Avance_Planeado)}</td><td class="opc"${EP(p, "Fecha_Fin_Plan", { tipo: "date", requerido: true, antes: edFin(p), validar: (v) => (p.Fecha_Inicio && v < p.Fecha_Inicio ? "El fin no puede ser anterior al inicio." : ""), etiqueta: "Fin planeado" })}>${fecha(p.Fecha_Fin_Plan)}</td>
           <td class="opc"${EP(p, "Nivel_Valor", { tipo: "select", opciones: NIVELES_VALOR, vacio: `Automático (${valorProyecto(p).sugerido || "sin datos"})`, etiqueta: "Nivel de valor" })}>${(() => { const V = valorProyecto(p); return V.nivel ? `${chipNivel(V.nivel)}${V.indice !== null ? `<div class="sub">logro ${V.indice}%</div>` : ""}` : `<span class="sub">—</span>`; })()}</td>
-          <td class="opc">${CUENTAN(p) ? celdaHorasMes(p) : `<span class="sub">—</span>`}</td><td>${chipSalud(analisisPMO(p), true)}</td><td>${pill(R.estadoSeguimiento(p, S.datos.Seguimientos).estado)}</td></tr>`).join("") || `<tr><td colspan="14">${vacio(visibles().length ? "No hay proyectos con estos filtros. Prueba «Limpiar filtros»." : "Aún no tienes proyectos. Registra el primero con «+ Nueva iniciativa».")}</td></tr>`}</tbody>
+          <td class="opc">${CUENTAN(p) ? celdaHorasMes(p) : `<span class="sub">—</span>`}</td><td>${chipSalud(analisisPMO(p), true)}</td><td>${pill(R.estadoSeguimiento(p, S.datos.Seguimientos).estado)}</td></tr>`).join("") || `<tr><td colspan="${nCols}">${vacio(visibles().length ? "No hay proyectos con estos filtros. Prueba «Limpiar filtros»." : "Aún no tienes proyectos. Registra el primero con «+ Nueva iniciativa».")}</td></tr>`}</tbody>
       </table></div></div>`;
     enlazarFiltros();
     $("#f-texto").addEventListener("change", (e) => { FL.texto = e.target.value; render(); });
