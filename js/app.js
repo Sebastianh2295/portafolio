@@ -6040,7 +6040,7 @@ ${x.h}</section>`).join("")}
           tabla(s, filas, conPM ? [2.95, 1.75, 1.2, 0.95, 1.0, 1.25, 1.03, 1.1, 1.1] : [3.95, 1.45, 1.0, 1.05, 1.4, 1.1, 1.18, 1.2]);
         });
       };
-      if (incluir.has("ejecutivo")) laminasEjecutivo(alcance.filter((p) => CUENTAN(p)));   // en el PPT solo activos y en pausa (sin cerrados ni cancelados)
+      if (incluir.has("ejecutivo")) laminasEjecutivo(alcance.filter((p) => CUENTAN(p) || (esBacklog(p) && !CERRADOS.includes(p.Estado))));   // en el PPT solo activos y en pausa (sin cerrados ni cancelados)
       if (incluir.has("proyectos")) tablaProyectos(ps, "Estado de los proyectos", !pm);
       if (incluir.has("gantt")) ganttPortafolio();
       if (incluir.has("valor")) valorPortafolio();
@@ -6252,7 +6252,7 @@ ${x.h}</section>`).join("")}
     Vencido: "FFC7CE", "Por vencer": "FFEB9C", Cerrado: "C6EFCE", Cumplido: "C6EFCE", "En curso": "DDEBF7", Pendiente: "F2F2F2",
     Sobreasignado: "FFC7CE", "Al límite": "FFEB9C", Disponible: "C6EFCE", Aprobado: "C6EFCE", Rechazado: "FFC7CE", Solicitado: "FFEB9C",
     Materializado: "FFC7CE", "En seguimiento": "DDEBF7", Abierto: "FFEB9C", Resuelto: "C6EFCE", Atrasado: "FFC7CE",
-    Atraso: "FFC7CE", "Según lo programado": "C6EFCE", "En pausa": "FFEB9C", Cancelado: "E7E6E6",
+    Atraso: "FFC7CE", "Según lo programado": "C6EFCE", "En pausa": "FFEB9C", Cancelado: "E7E6E6", "Sin estado": "EDEDED",
   };
   const aFechaX = (v) => { const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0))) : v || ""; };
   /* hojas: [{ nombre, columnas: [{ t, v: (fila) => valor, tipo?: "fecha"|"fechahora"|"cop"|"pct"|"num"|"texto", ancho?, color?: true }], filas }] */
@@ -6458,12 +6458,14 @@ ${x.h}</section>`).join("")}
   const pctTxt = (v) => { const n = numA(v); return n === null || Number.isNaN(n) ? "—" : `${n1(n)}%`; };
   const desvDe = (p) => { const r = numA(p.Avance_Real), pl = numA(p.Avance_Planeado); return r === null || pl === null ? null : r1(r - pl); };
   const CERRADOS = ["Cerrado", "Cancelado"];
-  const exigeDesv = (p) => { if (CERRADOS.includes(p.Estado)) return false; const d = desvDe(p); return d !== null && d < -UMBRAL_DESV; };   // atraso = más de 5 pp por debajo del plan (el semáforo no cuenta)
+  // Backlog (en el estado o en la fase): aún no se ha asignado, así que no tiene estado ni se le exige explicar desviación.
+  const esBacklog = (p) => /backlog/i.test(String(p.Estado || "")) || /backlog/i.test(String(p.Fase || ""));
+  const exigeDesv = (p) => { if (CERRADOS.includes(p.Estado) || esBacklog(p)) return false; const d = desvDe(p); return d !== null && d < -UMBRAL_DESV; };   // atraso = más de 5 pp por debajo del plan (el semáforo no cuenta)
   // Estado del informe ejecutivo: Cerrado, Cancelado, En pausa, Atraso o Según lo programado.
-  const estadoInforme = (p) => (CERRADOS.includes(p.Estado) || p.Estado === "En pausa" ? p.Estado : exigeDesv(p) ? "Atraso" : "Según lo programado");
-  const COLOR_EST_INF = { "Según lo programado": "1E7B45", Atraso: "B42318", "En pausa": "9A6700", Cerrado: "1F3A93", Cancelado: "6B7280" };
-  const enInforme = (p) => CUENTAN(p) || CERRADOS.includes(p.Estado);
-  const ORDEN_EST_INF = ["Atraso", "Según lo programado", "En pausa", "Cerrado", "Cancelado"];
+  const estadoInforme = (p) => (CERRADOS.includes(p.Estado) ? p.Estado : esBacklog(p) ? "Sin estado" : p.Estado === "En pausa" ? p.Estado : exigeDesv(p) ? "Atraso" : "Según lo programado");
+  const COLOR_EST_INF = { "Según lo programado": "1E7B45", Atraso: "B42318", "En pausa": "9A6700", "Sin estado": "6B7280", Cerrado: "1F3A93", Cancelado: "6B7280" };
+  const enInforme = (p) => CUENTAN(p) || CERRADOS.includes(p.Estado) || esBacklog(p);
+  const ORDEN_EST_INF = ["Atraso", "Según lo programado", "En pausa", "Sin estado", "Cerrado", "Cancelado"];
   const ordenEstInf = (p) => ORDEN_EST_INF.indexOf(estadoInforme(p));
   const tieneInforme = (p) => !!(String(p.Causa_Desviacion || "").trim() && String(p.Plan_Accion || "").trim());
   const faltaInforme = (p) => exigeDesv(p) && !tieneInforme(p);
